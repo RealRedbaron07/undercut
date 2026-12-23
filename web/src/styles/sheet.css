@@ -1,0 +1,162 @@
+/* The stage sheet is paper, whatever the app looks like. */
+.paper {
+  justify-self: center;
+  width: min(100%, 740px);
+  background: #fff;
+  color: #000;
+  border-radius: 3px;
+  padding: 28px 34px;
+  display: grid;
+  gap: 20px;
+  --raise: #e9ebee;
+  --bg: #fff;
+  --panel: #f1f2f4;
+  --ink: #000;
+  --soft: #555;
+  --display: "Archivo Variable", "Archivo", system-ui, sans-serif;
+  --display-weight: 800;
+}
+.paper header {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  border-bottom: 4px solid #000;
+  padding-bottom: 6px;
+}
+.paper header b {
+  font-size: 1.7rem;
+  font-weight: 850;
+  font-stretch: 84%;
+}
+.paper h2 {
+  margin-bottom: 9px;
+}
+.paper h2 small {
+  font-size: 0.72em;
+  font-weight: 450;
+  margin-left: 8px;
+}
+.faces {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+}
+.face {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 2px;
+  min-width: 66px;
+  text-align: center;
+  font-stretch: 78%;
+  line-height: 1.1;
+}
+.face b {
+  font-size: 0.92rem;
+}
+.face small {
+  font-size: 0.86rem;
+  color: #444;
+}
+.face strong {
+  font-size: calc(var(--s) * 0.5);
+}
+.paper-roles .faces {
+  gap: 8px 6px;
+}
+.paper-roles .face {
+  min-width: 96px;
+}
+.paper-roles li {
+  display: grid;
+  grid-template-columns: 128px 1fr;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 0;
+  border-bottom: 1px solid #ddd;
+}
+.paper-roles li > span {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 1.08rem;
+  font-weight: 700;
+  font-stretch: 84%;
+}
+.paper-answers {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px 26px;
+}
+.paper-answers li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 0;
+  border-bottom: 1px solid #ddd;
+}
+.paper-answers .faces {
+  gap: 4px;
+}
+.paper-answers i {
+  font-style: normal;
+  font-size: 1.1rem;
+}
+.faces.tiny {
+  gap: 3px;
+}
+.paper .champ[data-gone] img {
+  filter: grayscale(1) opacity(0.8);
+}
+.key ul {
+  columns: 3;
+}
+
+@media (max-width: 700px) {
+  .paper {
+    padding: 18px 14px;
+  }
+  .paper-roles li {
+    grid-template-columns: 1fr;
+  }
+  .paper-answers {
+    grid-template-columns: 1fr;
+  }
+  .face,
+  .paper-roles .face {
+    min-width: 58px;
+  }
+}
+@media print {
+  @page {
+    size: auto;
+    margin: 10mm;
+  }
+  :root,
+  body {
+    background: #fff !important;
+    color-scheme: light !important;
+  }
+  .top,
+  .strip,
+  .small-print,
+  .no-print {
+    display: none !important;
+  }
+  .page {
+    display: block;
+    padding: 0;
+  }
+  .paper {
+    width: 100%;
+    padding: 0;
+    border: 0 !important;
+    zoom: 0.92;
+    break-after: page;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  .paper:last-of-type {
+    break-after: auto;
+  }
+}

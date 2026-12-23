@@ -1,0 +1,553 @@
+/* Champion faces carry the colour; the interface stays out of their way.
+   One meaning per colour: "us" is our team, "them" the opponent, "both" a champion both teams want. */
+
+/* Deep teal and gold, close to the mood of the game itself. Square corners, thin gold lines. */
+:root {
+  --bg: #061a20;
+  --panel: #0b242b;
+  --raise: #15373f;
+  --line: #40584f;
+  --edge: #5a5033;
+  --ink: #f4ecd8;
+  --soft: #9fb6b0;
+  --us: #3cc6de;
+  --us-soft: #0d4553;
+  --them: #f36a57;
+  --them-soft: #542a29;
+  --on-them: #2c060b;
+  --both: #e6bb60;
+  --on-both: #1f1600;
+  --star: #ffd23f;
+  --star-edge: #7a5200;
+  --display: "Marcellus", "Archivo Variable", serif;
+  --display-weight: 400;
+  color-scheme: dark;
+  font-family: "Archivo Variable", "Archivo", system-ui, sans-serif;
+  font-size: 16px;
+  line-height: 1.4;
+  color: var(--ink);
+  background: var(--bg);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  min-width: 320px;
+}
+h1,
+h2,
+h3,
+p,
+ul,
+ol,
+figure {
+  margin: 0;
+  padding: 0;
+}
+ul,
+ol {
+  list-style: none;
+}
+h1,
+h2,
+h3 {
+  font-family: var(--display);
+  font-weight: var(--display-weight);
+  line-height: 1.1;
+}
+h1 {
+  font-size: 2.1rem;
+}
+h1 > span {
+  color: var(--soft);
+  font-weight: 450;
+  font-size: 0.6em;
+  margin-left: 8px;
+}
+h2 {
+  font-size: 1.25rem;
+}
+h3 {
+  font-size: 1rem;
+}
+button,
+select,
+input {
+  font: inherit;
+  color: inherit;
+}
+button {
+  cursor: pointer;
+  border: 1px solid var(--line);
+  background: var(--raise);
+  padding: 7px 13px;
+  font-weight: 600;
+}
+button:hover:not(:disabled) {
+  border-color: var(--soft);
+}
+button:disabled {
+  cursor: default;
+}
+button[aria-pressed="true"] {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--bg);
+}
+button.primary {
+  background: var(--both);
+  border-color: var(--both);
+  color: var(--on-both);
+  font-weight: 700;
+}
+button.primary:disabled {
+  opacity: 0.4;
+}
+button.big {
+  font-size: 1.2rem;
+  padding: 13px 28px;
+}
+button.quiet {
+  background: none;
+  border-color: transparent;
+  color: var(--soft);
+}
+:focus-visible {
+  outline: 3px solid var(--both);
+  outline-offset: 2px;
+}
+[data-who="us"] {
+  --who: var(--us);
+  --who-soft: var(--us-soft);
+}
+[data-who="them"] {
+  --who: var(--them);
+  --who-soft: var(--them-soft);
+}
+[data-who="both"] {
+  --who: var(--both);
+}
+
+/* ---- champion square ---- */
+.champ {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: var(--s);
+  height: var(--s);
+  overflow: hidden;
+  background: var(--raise);
+  opacity: var(--there);
+}
+.champ img {
+  width: 110%;
+  height: 110%;
+  object-fit: cover;
+}
+.champ-name {
+  font-stretch: 70%;
+  font-weight: 700;
+  font-size: max(7px, calc(var(--s) * 0.2));
+  line-height: 1;
+  text-align: center;
+  overflow-wrap: anywhere;
+  padding: 2px;
+}
+.champ[data-tone="us"] {
+  box-shadow: 0 0 0 2px var(--us);
+}
+.champ[data-tone="them"] {
+  box-shadow: 0 0 0 2px var(--them);
+}
+.champ[data-tone="both"] {
+  box-shadow: 0 0 0 2px var(--both);
+}
+/* Gone: drained of colour, but you can still tell who it was. Struck through as well when it is big enough to read. */
+.champ[data-gone] img {
+  filter: grayscale(0.85) brightness(0.8);
+}
+.champ[data-gone] .champ-name {
+  opacity: 0.45;
+}
+.champ[data-gone=""]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    to top right,
+    transparent calc(50% - 1px),
+    var(--ink) calc(50% - 1px) calc(50% + 1px),
+    transparent calc(50% + 1px)
+  );
+  opacity: 0.8;
+}
+.star {
+  flex: none;
+  fill: none;
+  stroke: var(--line);
+  stroke-width: 1.6;
+  stroke-linejoin: round;
+}
+.star[data-on] {
+  fill: var(--star);
+  stroke: var(--star-edge);
+}
+.stars {
+  display: inline-flex;
+  gap: 1px;
+}
+/* Our best picks wear a star wherever they show up. */
+.champ > .star {
+  position: absolute;
+  top: 1px;
+  right: 1px;
+  filter: drop-shadow(0 1px 2px rgb(0 0 0 / 0.8));
+}
+.role {
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 3.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.role .ground {
+  stroke: none;
+  fill: currentColor;
+  opacity: 0.22;
+}
+.role .fill {
+  fill: currentColor;
+  stroke-width: 1;
+}
+
+/* ---- frame ---- */
+.top {
+  display: flex;
+  align-items: center;
+  gap: 8px 32px;
+  flex-wrap: wrap;
+  padding: 0 28px;
+  background: var(--panel);
+  border-bottom: 1px solid var(--edge);
+}
+.mark {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-family: var(--display);
+  font-size: 1.4rem;
+  font-weight: var(--display-weight);
+  color: var(--ink);
+  text-decoration: none;
+}
+.mark svg {
+  width: 26px;
+  height: 26px;
+}
+.top nav {
+  display: flex;
+  gap: 2px;
+}
+.top nav a {
+  color: var(--soft);
+  text-decoration: none;
+  font-weight: 600;
+  padding: 17px 13px 14px;
+  border-bottom: 3px solid transparent;
+  white-space: nowrap;
+}
+.top nav a:hover {
+  color: var(--ink);
+}
+.top nav a[aria-current] {
+  color: var(--ink);
+  border-color: var(--both);
+}
+.match {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.match em {
+  color: var(--soft);
+  font-style: normal;
+}
+.match select {
+  border: 0;
+  background: var(--raise);
+  padding: 7px 8px;
+  font-weight: 650;
+  max-width: 11.5rem;
+}
+.match span select {
+  box-shadow: inset 4px 0 0 var(--who);
+  padding-left: 12px;
+}
+.strip {
+  display: flex;
+  align-items: stretch;
+  gap: 22px;
+  padding: 10px 28px;
+  border-bottom: 1px solid var(--line);
+}
+.score {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  font-stretch: 84%;
+}
+.score b {
+  color: var(--who);
+  font-size: 1.25rem;
+}
+.score strong {
+  font-size: 1.9rem;
+  font-weight: 850;
+  white-space: nowrap;
+}
+.strip ol {
+  flex: 1;
+  display: grid;
+  grid-template-columns: repeat(var(--games), minmax(0, 1fr));
+  gap: 8px;
+}
+.strip button {
+  width: 100%;
+  height: 100%;
+  min-height: 62px;
+  text-align: left;
+  padding: 5px 7px 5px 13px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  background: var(--panel);
+  border: 2px solid transparent;
+}
+.strip li > button > span:first-child {
+  font-size: 0.95rem;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+.strip em {
+  display: block;
+  font-style: normal;
+  font-weight: 500;
+  color: var(--who, var(--soft));
+}
+.strip [data-state="now"] button {
+  border-color: var(--both);
+}
+.strip [data-state="done"] button:disabled {
+  color: inherit;
+}
+.strip [data-state="now"] em {
+  color: var(--both);
+}
+.strip [data-state="later"] button {
+  background: none;
+  border: 2px dashed var(--line);
+  color: var(--soft);
+}
+.minis {
+  display: grid;
+  gap: 2px;
+}
+.minis > span {
+  display: flex;
+  gap: 2px;
+}
+.page {
+  max-width: 1480px;
+  margin: 0 auto;
+  padding: 20px 28px 40px;
+  display: grid;
+  gap: 16px;
+}
+.page > * {
+  min-width: 0;
+}
+.page-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 20px;
+}
+.page-head h1 [data-who] {
+  color: var(--who);
+}
+.tools {
+  margin-left: auto;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+}
+.switch,
+.chips {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  background: var(--panel);
+  padding: 3px;
+  box-shadow: inset 0 0 0 1px var(--edge);
+}
+.switch button,
+.chips button {
+  border: 0;
+  background: none;
+  padding: 6px 12px;
+  font-size: 0.95rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.switch button[aria-pressed="true"],
+.chips button[aria-pressed="true"] {
+  background: var(--ink);
+  color: var(--bg);
+}
+.small-print {
+  padding: 18px 28px 34px;
+  color: var(--soft);
+  font-size: 0.78rem;
+  display: flex;
+  gap: 30px;
+  align-items: start;
+}
+.small-print a {
+  color: var(--ink);
+  font-weight: 650;
+  font-size: 0.95rem;
+  white-space: nowrap;
+}
+.small-print p {
+  max-width: 120ch;
+}
+.blocked {
+  max-width: 52ch;
+  margin: 0 auto;
+  padding: 90px 24px;
+}
+
+/* ---- the games behind a number ---- */
+.evidence {
+  border: 0;
+  padding: 0;
+  margin: 0 0 0 auto;
+  height: 100dvh;
+  max-height: none;
+  width: min(440px, 100vw);
+  background: var(--panel);
+  color: var(--ink);
+}
+.evidence::backdrop {
+  background: rgb(0 0 0 / 0.55);
+}
+.evidence-body {
+  padding: 22px;
+}
+.evidence-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 18px;
+  align-items: start;
+  margin-bottom: 12px;
+}
+.evidence li {
+  display: grid;
+  grid-template-columns: 104px 1fr;
+  gap: 0 14px;
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+}
+.evidence li span {
+  color: var(--soft);
+}
+.evidence li span:nth-child(3),
+.evidence em {
+  grid-column: 2;
+}
+.evidence em {
+  font-style: normal;
+  font-weight: 650;
+}
+
+@media (max-width: 1120px) {
+  .match {
+    margin-left: 0;
+    padding-bottom: 10px;
+  }
+}
+@media (max-width: 700px) {
+  .top,
+  .strip,
+  .page,
+  .small-print {
+    padding-inline: 14px;
+  }
+  .top {
+    padding-top: 10px;
+    gap: 4px 14px;
+  }
+  .top nav {
+    order: 3;
+    width: calc(100% + 28px);
+    margin-inline: -14px;
+    padding-inline: 6px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .top nav a {
+    padding: 10px 10px 8px;
+  }
+  .match {
+    width: 100%;
+    padding-bottom: 0;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  }
+  .match select {
+    max-width: none;
+    width: 100%;
+  }
+  .match > select {
+    grid-column: 1 / -1;
+  }
+  .strip {
+    flex-direction: column;
+    gap: 8px;
+  }
+  .score {
+    justify-content: center;
+  }
+  .strip ol {
+    display: flex;
+    overflow-x: auto;
+  }
+  .strip li {
+    flex: none;
+  }
+  .page {
+    padding-top: 16px;
+  }
+  .tools {
+    margin-left: 0;
+  }
+  .small-print {
+    flex-direction: column;
+    gap: 8px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+  }
+}

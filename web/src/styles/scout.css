@@ -1,0 +1,277 @@
+.scout {
+  display: grid;
+  grid-template-columns: minmax(0, 660px) minmax(320px, 1fr);
+  gap: 30px;
+  align-items: start;
+}
+.scout-side {
+  display: grid;
+  gap: 24px;
+}
+.scout-side h2 {
+  margin-bottom: 10px;
+}
+.scout-side h3 {
+  color: var(--soft);
+  margin: 12px 0 8px;
+}
+.movement {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+}
+.movement-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+/* ---- the Rift ---- */
+.rift {
+  position: relative;
+  aspect-ratio: 1;
+  overflow: hidden;
+  background: #0b1a18;
+}
+.rift > img,
+.rift > svg,
+.rift > canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.rift > img {
+  filter: saturate(0.5) brightness(0.6);
+}
+.rift > canvas {
+  filter: blur(3px);
+  mix-blend-mode: screen;
+}
+.rift-jungle {
+  fill: #12302b;
+}
+.rift-river {
+  fill: none;
+  stroke: #1c5561;
+  stroke-width: 7;
+}
+.rift-pit {
+  fill: #1c5561;
+}
+.rift-lane {
+  fill: none;
+  stroke: #37534a;
+  stroke-width: 4;
+}
+.rift-camp {
+  fill: #2a5145;
+}
+.rift-edge {
+  stroke: none;
+}
+.rift-blue {
+  fill: #1d4f8f;
+}
+.rift-red {
+  fill: #8f2a35;
+}
+.at {
+  position: absolute;
+  transform: translate(-50%, 50%);
+}
+.gank {
+  display: block;
+  background: rgb(8 12 16 / 0.82);
+  color: #fff;
+  font-weight: 750;
+  font-size: 1.15rem;
+  border-radius: 99px;
+  padding: 5px 14px;
+  white-space: nowrap;
+}
+.rift-note {
+  position: absolute;
+  inset: auto 0 45%;
+  text-align: center;
+  color: #fff;
+  font-weight: 650;
+}
+.rift-key {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--soft);
+}
+.rift-key i {
+  width: 22px;
+  height: 12px;
+  border-radius: 6px;
+  background: linear-gradient(to right, #1478ff, #5ac8ff, #fff);
+}
+.rift-key i[data-tone="them"] {
+  background: linear-gradient(to right, #e6283c, #ff963c, #fff5c8);
+}
+.rift-key span {
+  margin-left: auto;
+}
+.timeline {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.timeline input {
+  flex: 1;
+  min-width: 0;
+  accent-color: var(--both);
+}
+.timeline .play {
+  width: 46px;
+  background: var(--both);
+  border-color: var(--both);
+  color: var(--on-both);
+}
+.timeline button:nth-of-type(2) {
+  min-width: 100px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---- tells ---- */
+.tells ul {
+  display: grid;
+  gap: 6px;
+}
+.tells button {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  text-align: left;
+  padding: 10px 16px;
+  background: var(--panel);
+  border-color: var(--edge);
+}
+.tells [data-sure] button {
+  box-shadow: inset 5px 0 0 var(--them);
+}
+.tells button > span:not(.champ) {
+  flex: 1;
+}
+.tells b {
+  display: block;
+  font-size: 1.15rem;
+  line-height: 1.2;
+}
+.tells small {
+  color: var(--soft);
+  font-size: 0.92rem;
+  font-weight: 450;
+}
+.tells strong {
+  font-size: 1.8rem;
+  font-stretch: 80%;
+  white-space: nowrap;
+}
+.lanes ul {
+  display: grid;
+  gap: 6px;
+}
+.lanes li {
+  display: grid;
+  grid-template-columns: 22px 88px 1fr 54px;
+  gap: 10px;
+  align-items: center;
+}
+.lanes li b {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.swing {
+  position: relative;
+  height: 16px;
+  background:
+    linear-gradient(var(--soft), var(--soft)) center / 2px 100% no-repeat,
+    var(--panel);
+}
+.swing i {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background: var(--soft);
+}
+.swing i[data-up] {
+  background: var(--them);
+}
+.firsts ul {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 10px;
+}
+.firsts li {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+}
+.firsts svg {
+  width: 82px;
+}
+.ring {
+  fill: none;
+  stroke: var(--raise);
+  stroke-width: 5;
+}
+.ring-on {
+  fill: none;
+  stroke: var(--them);
+  stroke-width: 5;
+}
+.firsts text {
+  fill: var(--ink);
+  font-size: 13px;
+  font-weight: 750;
+}
+.ban-habits ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.ban-habits button {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+.ban-habits small {
+  color: var(--soft);
+  font-weight: 450;
+}
+
+@media (max-width: 1120px) {
+  .scout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 700px) {
+  .movement .switch button {
+    padding-inline: 8px;
+  }
+  .timeline {
+    gap: 6px;
+  }
+  .timeline button:nth-of-type(2) {
+    min-width: 0;
+  }
+  .rift-key {
+    flex-wrap: wrap;
+  }
+  .rift-key span {
+    margin-left: 30px;
+  }
+  .firsts svg {
+    width: 100%;
+    max-width: 82px;
+  }
+}

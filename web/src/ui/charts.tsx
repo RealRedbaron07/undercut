@@ -1,0 +1,169 @@
+import { useState } from "react";
+
+const W = 640,
+  H = 320,
+  L = 44,
+  R = 150,
+  T = 16,
+  B = 40;
+
+export interface Line {
+  name: string;
+  tone: "a" | "b";
+  values: number[];
+}
+
+/** Two lines over the stages of a series, labelled at their ends, with one tooltip for the column under the pointer. */
+export function StageLines({
+  lines,
+  stages,
+  notes,
+  ticks = [0, 25, 50, 75, 100],
+  unit = "%",
+  split,
+  caption,
+}: {
+  lines: Line[];
+  stages: string[];
+  notes?: string[];
+  ticks?: number[];
+  unit?: string;
+  split?: { at: number; left: string; right: string };
+  caption: string;
+}) {
+  const [at, setAt] = useState<number | null>(null);
+  const top = Math.max(ticks.at(-1)!, ...lines.flatMap((l) => l.values)),
+    step = (W - L - R) / (stages.length - 1),
+    low = split ? B + 18 : B;
+  const x = (i: number) => L + i * step,
+    y = (v: number) => T + ((top - v) * (H - T - low)) / top;
+  const middle = split ? x(split.at - 0.5) : 0;
+  return (
+    <figure className="chart">
+      <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={caption} onMouseLeave={() => setAt(null)}>
+        {ticks.map((v) => (
+          <g key={v}>
+            <line x1={L} x2={W - R} y1={y(v)} y2={y(v)} className="grid" />
+            <text x={L - 8} y={y(v) + 4} textAnchor="end">
+              {v}
+              {unit}
+            </text>
+          </g>
+        ))}
+        {stages.map((t, i) => (
+          <text key={i} x={x(i)} y={H - low + 22} textAnchor="middle">
+            {t}
+          </text>
+        ))}
+        {split && (
+          <>
+            <line x1={middle} x2={middle} y1={T} y2={H - 6} className="split" />
+            <text x={(L + middle) / 2} y={H - 10} textAnchor="middle" className="group">
+              {split.left}
+            </text>
+            <text x={(middle + W - R) / 2} y={H - 10} textAnchor="middle" className="group">
+              {split.right}
+            </text>
+          </>
+        )}
+        {at !== null && <line x1={x(at)} x2={x(at)} y1={T} y2={H - low} className="cross" />}
+        {lines.map((l) => (
+          <g key={l.name} data-tone={l.tone}>
+            <polyline points={l.values.map((v, i) => `${x(i)},${y(v)}`).join(" ")} />
+            {l.values.map((v, i) => (
+              <circle key={i} cx={x(i)} cy={y(v)} r={at === i ? 6 : 4.5} />
+            ))}
+            <text className="end" x={x(stages.length - 1) + 14} y={y(l.values.at(-1)!) - 2}>
+              <tspan className="big">
+                {Math.round(l.values.at(-1)!)}
+                {unit}
+              </tspan>
+              <tspan x={x(stages.length - 1) + 14} dy="17">
+                {l.name}
+              </tspan>
+            </text>
+          </g>
+        ))}
+        {stages.map((_, i) => (
+          <rect
+            key={i}
+            x={x(i) - step / 2}
+            y={T}
+            width={step}
+            height={H - T - low}
+            fill="transparent"
+            onMouseEnter={() => setAt(i)}
+          />
+        ))}
+      </svg>
+      {at !== null && (
+        <div className="tip" style={{ left: `${(100 * x(at)) / W}%` }}>
+          <b>{split ? `${at < split.at ? split.left : split.right}, ${stages[at].toLowerCase()}` : stages[at]}</b>
+          {lines.map((l) => (
+            <span key={l.name} data-tone={l.tone}>
+              <i />
+              {l.name} {l.values[at].toFixed(0)}
+              {unit}
+            </span>
+          ))}
+          {notes && <small>{notes[at]}</small>}
+        </div>
+      )}
+      <figcaption>{caption}</figcaption>
+    </figure>
+  );
+}
+
+/** Said against happened. On the diagonal means the odds can be taken at face value. */
+export function Reliability({ bins, caption }: { bins: [number, number, number][]; caption: string }) {
+  const [at, setAt] = useState<number | null>(null);
+  const S = 340,
+    P = 46,
+    E = 26;
+  const p = (v: number) => P + (v * (S - P - E)) / 100,
+    q = (v: number) => S - P - (v * (S - P - E)) / 100;
+  return (
+    <figure className="chart square">
+      <svg viewBox={`0 0 ${S} ${S}`} role="img" aria-label={caption}>
+        {[0, 25, 50, 75, 100].map((v) => (
+          <g key={v}>
+            <line x1={P} x2={S - E} y1={q(v)} y2={q(v)} className="grid" />
+            <text x={P - 6} y={q(v) + 4} textAnchor="end">
+              {v}%
+            </text>
+            <text x={p(v)} y={S - P + 18} textAnchor="middle">
+              {v}%
+            </text>
+          </g>
+        ))}
+        <line x1={p(0)} y1={q(0)} x2={p(100)} y2={q(100)} className="ideal" />
+        <text x={(p(0) + p(100)) / 2} y={S - 6} textAnchor="middle">
+          Undercut said
+        </text>
+        <text x={4} y={13}>
+          It happened
+        </text>
+        <g data-tone="a">
+          {bins.map(([said, was], i) => (
+            <circle
+              key={i}
+              cx={p(said)}
+              cy={q(was)}
+              r={at === i ? 8 : 6}
+              onMouseEnter={() => setAt(i)}
+              onMouseLeave={() => setAt(null)}
+            />
+          ))}
+        </g>
+      </svg>
+      {at !== null && (
+        <div className="tip" style={{ left: `${(100 * p(bins[at][0])) / S}%` }}>
+          <b>Said {bins[at][0].toFixed(0)}%</b>
+          <span>happened {bins[at][1].toFixed(0)}%</span>
+          <small>{bins[at][2].toLocaleString("en")} cases</small>
+        </div>
+      )}
+      <figcaption>{caption}</figcaption>
+    </figure>
+  );
+}

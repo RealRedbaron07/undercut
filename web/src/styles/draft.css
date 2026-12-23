@@ -1,0 +1,455 @@
+/* Champ select: teams on the outside, the decision in the middle. Whoever is on the clock lights up. */
+.board {
+  display: grid;
+  grid-template-columns: 240px minmax(0, 1fr) 240px;
+  gap: 16px;
+  align-items: start;
+}
+.side {
+  background: var(--panel);
+  box-shadow: inset 0 6px 0 var(--who);
+  padding: 20px 14px 14px;
+  display: grid;
+  gap: 12px;
+  transition: background 0.25s;
+}
+.side[data-turn] {
+  background: var(--who-soft);
+  box-shadow: inset 0 0 0 4px var(--who);
+}
+.side header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+}
+.side h2 {
+  font-size: 1.75rem;
+}
+.side header small {
+  color: var(--soft);
+  font-size: 0.92rem;
+}
+.side[data-turn] small,
+.side[data-turn] .side-picks span {
+  color: var(--ink);
+}
+.side-bans {
+  display: flex;
+  justify-content: space-between;
+}
+.side-bans i {
+  display: block;
+  width: 38px;
+  height: 38px;
+  background: rgb(127 135 150 / 0.18);
+}
+.side-picks {
+  display: grid;
+  gap: 8px;
+}
+.side-picks li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 72px;
+}
+.side-picks li.empty {
+  background: rgb(127 135 150 / 0.13);
+}
+.side-picks li[data-next] {
+  background: rgb(127 135 150 / 0.3);
+  box-shadow: inset 0 0 0 3px var(--who);
+}
+.side-picks b {
+  display: block;
+  font-stretch: 80%;
+  font-size: 1.2rem;
+  line-height: 1.15;
+}
+.side-picks span:not(.champ, .champ-name) {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--soft);
+  font-size: 0.95rem;
+}
+.damage {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: 8px;
+  align-items: center;
+  font-size: 0.85rem;
+  font-weight: 650;
+}
+.damage[data-off] {
+  visibility: hidden;
+}
+.damage i {
+  height: 10px;
+  background: linear-gradient(to right, #ef8b3f calc(var(--ad) * 100%), #a27bf0 0);
+}
+.damage i[data-warn] {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+.desk {
+  display: grid;
+  gap: 14px;
+}
+.edge {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: 12px;
+  align-items: center;
+  font-variant-numeric: tabular-nums;
+}
+.edge b {
+  color: var(--who);
+}
+.edge > span {
+  height: 10px;
+  background: var(--them);
+  overflow: hidden;
+}
+.edge i {
+  display: block;
+  height: 100%;
+  background: var(--us);
+  border-right: 3px solid var(--bg);
+  transition: width 0.4s;
+}
+.vod {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  background: var(--panel);
+  box-shadow: inset 0 0 0 1px var(--edge);
+  padding: 7px 7px 7px 16px;
+}
+.vod-tag {
+  font-weight: 800;
+  color: var(--soft);
+}
+.vod p {
+  flex: 1;
+}
+.vod p b {
+  color: var(--who);
+}
+.vod p em {
+  font-style: normal;
+  color: var(--soft);
+  margin-left: 10px;
+}
+.vod p em[data-hit] {
+  color: var(--both);
+  font-weight: 650;
+}
+.hits {
+  font-weight: 800;
+  color: var(--both);
+}
+
+/* ---- the five cards ---- */
+.hand h2 {
+  margin-bottom: 11px;
+  font-size: 1.4rem;
+}
+.hand ol,
+.options {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 10px;
+}
+.card {
+  width: 100%;
+  height: 100%;
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 5px;
+  padding: 14px 8px 12px;
+  background: var(--panel);
+  border: 2px solid var(--edge);
+}
+.card:hover:not(:disabled) {
+  border-color: var(--who, var(--soft));
+  background: var(--raise);
+}
+.card-face {
+  position: relative;
+  display: grid;
+}
+.card-face .role {
+  position: absolute;
+  left: -9px;
+  top: -8px;
+  background: var(--bg);
+  padding: 4px;
+  box-sizing: content-box;
+}
+.card > b {
+  font-size: 1.2rem;
+  font-stretch: 80%;
+  line-height: 1.1;
+  margin-top: 6px;
+}
+.card strong {
+  font-size: 1.9rem;
+  font-stretch: 80%;
+  line-height: 1;
+}
+.card-tags {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px;
+  font-size: 0.84rem;
+  font-weight: 600;
+}
+.card-tags em {
+  font-style: normal;
+  background: var(--raise);
+  padding: 3px 6px;
+}
+.card-tags em.hot {
+  background: var(--them-soft);
+}
+.card-tags em.fresh {
+  background: none;
+  box-shadow: inset 0 0 0 1px var(--line);
+  color: var(--soft);
+}
+.then {
+  display: inline-flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 5px;
+  color: var(--soft);
+}
+.hand li:first-child .card[data-rated] {
+  border-color: var(--star);
+}
+.card .stars .star {
+  width: 24px;
+  height: 24px;
+}
+
+/* ---- what we have into their last pick ---- */
+.into {
+  display: flex;
+  align-items: center;
+  gap: 22px;
+  background: var(--panel);
+  box-shadow: inset 0 0 0 1px var(--edge);
+  padding: 10px 16px;
+}
+.into h3 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 1.15rem;
+}
+.into h3 small {
+  display: block;
+  color: var(--soft);
+  font-size: 0.86rem;
+  font-weight: 500;
+}
+.into ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+}
+.into button {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  text-align: left;
+  border: 0;
+  background: none;
+  padding: 2px;
+}
+.into li b {
+  display: block;
+  font-stretch: 82%;
+  line-height: 1.1;
+}
+.into li small {
+  color: var(--soft);
+  font-weight: 450;
+}
+
+/* ---- the grid ---- */
+.pool {
+  background: var(--panel);
+  box-shadow: inset 0 0 0 1px var(--edge);
+  padding: 13px 16px;
+}
+.pool header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin-bottom: 12px;
+}
+.pool h2 span {
+  color: var(--both);
+}
+.pool .chips {
+  background: var(--bg);
+}
+.pool .chips button {
+  padding: 5px 9px;
+  font-size: 0.9rem;
+}
+.pool input {
+  flex: 1 1 80px;
+  width: 80px;
+  max-width: 180px;
+  margin-left: auto;
+  padding: 7px 10px;
+  border: 1px solid var(--line);
+  background: var(--bg);
+}
+.pool .quiet {
+  padding-inline: 6px;
+}
+.alert {
+  flex: 1 1 100%;
+  color: var(--both);
+  font-weight: 700;
+}
+.pool ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(64px, 1fr));
+  gap: 9px 4px;
+  height: 262px;
+  align-content: start;
+  overflow-y: auto;
+  scrollbar-color: var(--line) transparent;
+}
+.pool li button {
+  width: 100%;
+  border: 0;
+  background: none;
+  padding: 3px 0 0;
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  font-size: 0.78rem;
+  font-stretch: 78%;
+  line-height: 1.05;
+}
+.pool li button:hover .champ {
+  box-shadow: 0 0 0 3px var(--both);
+}
+
+/* ---- the end of a game, and the mock draft clock ---- */
+.finish {
+  background: var(--panel);
+  min-height: 420px;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 20px;
+  text-align: center;
+}
+.finish h2 {
+  font-size: 2rem;
+  color: var(--who, inherit);
+}
+.finish-buttons {
+  display: flex;
+  gap: 12px;
+}
+.finish-buttons button {
+  font-size: 1.5rem;
+  font-weight: 800;
+  padding: 20px 38px;
+  background: var(--who-soft);
+  border: 4px solid var(--who);
+}
+.finish-buttons small {
+  display: block;
+  font-size: 0.86rem;
+  font-weight: 500;
+}
+.finish p {
+  color: var(--soft);
+}
+.clock {
+  font-size: 1.8rem;
+  font-weight: 850;
+  font-variant-numeric: tabular-nums;
+  background: var(--panel);
+  padding: 0 16px;
+}
+.clock[data-late] {
+  background: var(--them);
+  color: var(--on-them);
+}
+
+@media (max-width: 1120px) {
+  .board {
+    grid-template-columns: 1fr 1fr;
+  }
+  .desk {
+    grid-column: 1 / -1;
+    grid-row: 1;
+  }
+}
+@media (max-width: 700px) {
+  .board {
+    gap: 10px;
+  }
+  .hand ol,
+  .options {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .card-face .champ {
+    --s: 72px !important;
+  }
+  .card .stars .star {
+    width: 20px;
+    height: 20px;
+  }
+  .side {
+    padding: 14px 8px 10px;
+  }
+  .side-bans .champ,
+  .side-bans i {
+    --s: 28px !important;
+    width: 28px;
+    height: 28px;
+  }
+  .side-picks li {
+    height: 54px;
+    gap: 8px;
+  }
+  .side-picks .champ {
+    --s: 46px !important;
+  }
+  .side-picks b {
+    font-size: 1rem;
+  }
+  .side-picks span:not(.champ, .champ-name) {
+    font-size: 0.8rem;
+  }
+  .vod {
+    flex-wrap: wrap;
+  }
+  .vod p {
+    flex: 1 1 60%;
+  }
+  .into {
+    flex-direction: column;
+    align-items: start;
+    gap: 10px;
+  }
+  .pool input {
+    flex-basis: 100%;
+    max-width: none;
+  }
+}
