@@ -273,19 +273,20 @@ def main():
         b, se = logit([*control, "z"], z)
         return points(b["z"], se["z"])
 
-    sources = {k: effect(m, k) for k in KINDS}
-    say(
-        id="strength",
-        claim="What wins in LCK and LPL wins here",
-        verdict="holds",
-        n=f"{len(m):,} games here, {sum(read.values()):,} everywhere",
-        effect=effect(m, "strength"),
-        star=effect(q, "star_strong", 1.0),
-        sources=sources,
-        read={k: read[k] for k in KINDS},
-        unit="win-rate points for a clearly stronger set of champions",
-        text="The best draft signal in the data: champions that keep winning more than their teams' strength promises. LCK, LPL and the internationals teach the most per game, and other first divisions almost nothing. It is their results that count, not their popularity: giving their picks extra weight made the forecasts worse.",
-    )
+    if profile.outside:  # without the other leagues there is nothing to say about them
+        sources = {k: effect(m, k) for k in KINDS}
+        say(
+            id="strength",
+            claim="What wins in LCK and LPL wins here",
+            verdict="holds",
+            n=f"{len(m):,} games here, {sum(read.values()):,} everywhere",
+            effect=effect(m, "strength"),
+            star=effect(q, "star_strong", 1.0),
+            sources=sources,
+            read={k: read[k] for k in KINDS},
+            unit="win-rate points for a clearly stronger set of champions",
+            text="The best draft signal in the data: champions that keep winning more than their teams' strength promises. LCK, LPL and the internationals teach the most per game, and other first divisions almost nothing. It is their results that count, not their popularity: giving their picks extra weight made the forecasts worse.",
+        )
 
     b, se = logit([*control, "star_fit", "star_strong"], q)
     voices = ["fit", "strong", "meta", "habit"]

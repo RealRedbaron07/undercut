@@ -67,10 +67,14 @@ export interface Habit {
   winning: Vec;
 }
 
+/** Which role a champion is meant for, where somebody at the table knows better than the numbers. */
+export type Plan = Partial<Record<number, Role>>;
+
 export interface Team {
   id: string;
   /** Player ids in role order. */
   pids: string[];
+  plan?: Plan;
 }
 
 /** One moment in a draft, seen from the team about to act. */
@@ -360,11 +364,16 @@ export class Forecaster {
   /** P(champion i plays role r) from the champions and players alone, so flex picks stay ambiguous like on stage. */
   roles(picks: number[], team: Team): number[][] {
     if (!picks.length) return [];
-    const key = `${picks.join()}/${team.pids.join()}`;
+    const plan = team.plan ?? {};
+    const key = `${picks.map((c) => `${c}:${plan[c] ?? ""}`).join()}/${team.pids.join()}`;
     const known = this.seatings.get(key);
     if (known) return known;
     const w = picks.map((c) =>
-      ROLE_IDS.map((r) => this.fillShare[r][c] + 0.6 * this.habit(team.pids[r], r).own[c] + 1e-4),
+      ROLE_IDS.map((r) =>
+        plan[c] === undefined
+          ? this.fillShare[r][c] + 0.6 * this.habit(team.pids[r], r).own[c] + 1e-4
+          : Number(plan[c] === r),
+      ),
     );
     const post = picks.map(() => [0, 0, 0, 0, 0]);
     const used = [false, false, false, false, false],

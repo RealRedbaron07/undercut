@@ -20,7 +20,8 @@ import {
   type Role,
   type Series,
 } from "../src/engine/log";
-import { type DraftGame, lookAhead, moment, rules, underway } from "../src/engine/series";
+import { type DraftGame, lookAhead, moment, rules, table, underway } from "../src/engine/series";
+import { blank, reduce, type State } from "../src/state";
 
 /** A tiny league: eight champions per role, two teams, no real data. Champion c belongs to role c % 5. */
 const N = 40;
@@ -97,6 +98,30 @@ const stand = (steps: number[]) => {
   return { legal, ahead, table: { f, m, theirs: flip(m), ahead } satisfies Table };
 };
 const BANS = [30, 31, 32, 33, 34, 35];
+/** Every other league plays a champion in each role that our player has never shown, with these results. */
+const TREND = ROLE_IDS.map((r) => of(r + 1, 5) % N);
+const trending = (over: number) =>
+  new Forecaster(
+    new Book(
+      {
+        ...log,
+        elsewhere: Array.from({ length: 60 }, (): Drafted => ({
+          day: (NOW - Date.UTC(2025, 0, 1)) / DAY - 3,
+          home: -1,
+          kind: "top",
+          seats: [...TREND, ...ROLE_IDS.map((r) => of(r, 7))],
+          fresh: Array(10).fill(1),
+          earlyBans: [],
+          lateBans: [],
+          picks: [],
+          over,
+        })),
+      },
+      NOW,
+      0,
+      history,
+    ),
+  );
 
 describe("what the app tells a coach to do", () => {
   it("never suggests a champion that is burned, banned or taken", () => {
@@ -113,6 +138,13 @@ describe("what the app tells a coach to do", () => {
     const stars = pickList(stand(BANS).table, 5).map((p) => p.stars);
     expect(stars).toEqual([...stars].sort((a, b) => b - a));
     for (const s of stars) expect([0, 1, 2, 3]).toContain(s);
+  });
+  it("puts what a player has shown on stage first when the stars are equal, however well the other one does", () => {
+    const list = pickList({ ...stand(BANS).table, f: trending(0.5) }, 14);
+    const stars = (fresh: boolean) => list.filter((p) => p.fresh === fresh).map((p) => p.stars);
+    expect(stars(true).some((n) => stars(false).includes(n))).toBe(true);
+    for (const [k, p] of list.entries())
+      if (k && list[k - 1].stars === p.stars) expect(Number(list[k - 1].fresh)).toBeLessThanOrEqual(Number(p.fresh));
   });
   it("gives every star a reason a person can read", () => {
     for (const p of pickList(stand(BANS).table, 5)) expect(p.why.length > 0).toBe(p.stars > 0);
@@ -136,27 +168,31 @@ describe("what the app tells a coach to do", () => {
     expect(who([pick(7, 2, 2)], [pick(7, 3, 2)])).toEqual([7]);
   });
   it("answers a pick only with champions that player brings, however popular another one is", () => {
-    const { legal } = stand(BANS);
-    // Every other league plays a champion in each role that our player has never shown.
-    const trend = ROLE_IDS.map((r) => of(r + 1, 5) % N);
-    const abroad = Array.from({ length: 60 }, (): Drafted => ({
-      day: (NOW - Date.UTC(2025, 0, 1)) / DAY - 3,
-      home: -1,
-      kind: "top",
-      seats: [...trend, ...ROLE_IDS.map((r) => of(r, 7))],
-      fresh: Array(10).fill(1),
-      earlyBans: [],
-      lateBans: [],
-      picks: [],
-      over: 0,
-    }));
-    const wide = new Forecaster(new Book({ ...log, elsewhere: abroad }, NOW, 0, history));
+    const { legal } = stand(BANS),
+      wide = trending(0);
     for (const r of [0, 1, 2, 3] as Role[]) {
-      expect([legal.open[trend[r]], wide.roleShare[r][trend[r]] > 0.2]).toEqual([1, true]);
+      expect([legal.open[TREND[r]], wide.roleShare[r][TREND[r]] > 0.2]).toEqual([1, true]);
       const list = answers(wide, history, us, r, of(r, 1), legal.open, 8).map((a) => a.champ);
       expect(list.length).toBeGreaterThan(0);
       for (const c of list) expect(poolOf(wide, us, r).champs.has(c)).toBe(true);
     }
+  });
+  it("fills the roles that are still open, not one a flex pick has probably taken", () => {
+    // One game in five, top and bot trade champions. So champion 10, already ours, is most likely our top laner.
+    const trade = (g: Game, i: number): Game => ({
+      ...g,
+      seats: g.seats.map((seats) =>
+        seats.map((x, r) => (i % 5 === 0 && (r === 0 || r === 3) ? { ...x, champ: seats[3 - r].champ } : x)),
+      ) as Game["seats"],
+    });
+    const mixed = history.map((x, i) => ({ ...x, games: x.games.map((g, j) => trade(g, 2 * i + j)) }));
+    const flexed = new Forecaster(new Book({ ...log, series: mixed }, NOW, 0, mixed));
+    const { table: t } = stand([...BANS, 10, 16]);
+    const top = flexed.empty(t.m.ours, t.m.us)[0];
+    expect(top > 0.05 && top < 0.3).toBe(true);
+    const roles = pickList({ ...t, f: flexed }, 14).map((p) => p.role);
+    expect(roles).toContain(3);
+    expect(roles).not.toContain(0);
   });
   it("says so when it has hardly seen a player, instead of calling his pool empty", () => {
     const known = poolOf(f, us, 2);
@@ -179,6 +215,38 @@ describe("what the app tells a coach to do", () => {
   it("never answers a ban with the banned champion", () => {
     const { table } = stand([]);
     for (const b of banList(f, table.theirs, table.m, 5)) expect(b.instead).not.toContain(b.champ);
+  });
+});
+
+describe("a coach who knows better who plays what", () => {
+  // Champion 10 is a top laner in every game anybody has seen. Today he goes bot.
+  const now: DraftGame = { ...game1, no: 2, winner: null, steps: [...BANS, 10, 16] };
+  const legal = rules(N, [game1], now);
+  const see = (plan?: DraftGame["plan"]) => table({ ...now, plan }, legal, us, them);
+  const roles = (picks: PickAdvice[]) => new Set(picks.map((p) => p.role));
+  const advise = (plan?: DraftGame["plan"]) => {
+    const { us: m, them: theirs } = see(plan);
+    return pickList({ f, m, theirs, ahead: stand(now.steps as number[]).ahead }, 10);
+  };
+
+  it("is believed, and the advice looks for the roles that are really open", () => {
+    expect(f.roles([10], see().us.us)[0][0]).toBeGreaterThan(0.9);
+    expect(f.roles([10], see({ us: { 10: 3 } }).us.us)[0]).toEqual([0, 0, 0, 1, 0]);
+    expect([roles(advise()).has(0), roles(advise()).has(3)]).toEqual([false, true]);
+    expect([roles(advise({ us: { 10: 3 } })).has(0), roles(advise({ us: { 10: 3 } })).has(3)]).toEqual([true, false]);
+  });
+  it("keeps his plan to himself: the forecast for the other side does not change", () => {
+    const [open, secret] = [see(), see({ us: { 10: 3 } })];
+    expect(secret.them.them.plan).toBeUndefined();
+    expect(f.next(secret.them).p).toEqual(f.next(open.them).p);
+    // What we know about their draft, they know too.
+    expect(see({ them: { 16: 4 } }).them.us.plan).toEqual({ 16: 4 });
+  });
+  it("gives one seat to one champion", () => {
+    const start = { now: { ...blank(1, true, true), steps: now.steps }, past: [] } as unknown as State;
+    const said = (s: State, champ: number, role: Role) => reduce(s, { do: "plan", who: "us", champ, role });
+    const s = said(said(said(start, 10, 3), 12, 3), 14, 4);
+    expect(s.now.plan).toEqual({ us: { 12: 3, 14: 4 } });
   });
 });
 

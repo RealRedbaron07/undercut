@@ -45,7 +45,8 @@ def read_json(path: Path):
 
 def write_json(path: Path, value, **options) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(value, ensure_ascii=False, **options), encoding="utf-8")
+    # Browsers cannot read NaN, so it is better to stop here than to publish a broken file.
+    path.write_text(json.dumps(value, ensure_ascii=False, allow_nan=False, **options), encoding="utf-8")
 
 
 def league_of(event: str) -> str:

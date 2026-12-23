@@ -1,4 +1,4 @@
-import type { Role } from "../../engine/log";
+import { ROLE_IDS, type Role } from "../../engine/log";
 import { bansOf, picksOf, type Who } from "../../engine/series";
 import { useDesk } from "../../state";
 import { pct } from "../../ui/bits";
@@ -9,10 +9,10 @@ const FIVE = [0, 1, 2, 3, 4];
 
 /** One team's column: bans on top, picks below with the player we think each is for, damage mix at the foot. */
 export function Side({ who, turn }: { who: Who; turn: Who | null }) {
-  const { state, world, short, player, name } = useDesk();
+  const { state, send, world, short, player, name } = useDesk();
   const { f, log } = world;
   const g = state.now;
-  const team = world[who];
+  const team = { ...world[who], plan: g.plan?.[who] };
   const picks = picksOf(g, who);
   const bans = bansOf(g, who);
   const guess = f.roles(picks, team);
@@ -42,9 +42,26 @@ export function Side({ who, turn }: { who: Who; turn: Who | null }) {
               <Champ champ={log.champs[picks[i]]} tone={who} size={62} />
               <div>
                 <b>{name(picks[i])}</b>
-                <span>
-                  {r >= 0 && <RoleIcon role={r} size={16} />} {r >= 0 && player(team.pids[r])}
-                </span>
+                {g.seats ? (
+                  <span>
+                    {r >= 0 && <RoleIcon role={r} size={16} />} {r >= 0 && player(team.pids[r])}
+                  </span>
+                ) : (
+                  <label className="seat" title="Not right? Say who plays it">
+                    <RoleIcon role={r} size={16} />
+                    <select
+                      aria-label={`Who plays ${name(picks[i])}`}
+                      value={r}
+                      onChange={(e) => send({ do: "plan", who, champ: picks[i], role: Number(e.target.value) as Role })}
+                    >
+                      {ROLE_IDS.map((q) => (
+                        <option key={q} value={q}>
+                          {player(team.pids[q])}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                )}
               </div>
             </li>
           );

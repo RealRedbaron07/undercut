@@ -96,7 +96,7 @@ Things people say, tested on up to 1,700 games. Every test allows for team stren
 
 These are links, not proof of cause. Teams that draft well may also do other things well that ratings do not capture. Champion strength is the only draft measure that made win forecasts for 2026 better (log-loss 0.659 to 0.650). The typical draft moves the odds by 4.5 points.
 
-**Stars.** The advice on our own picks turns this into three stars: one if the player really plays it, one if it fits this draft, one if it has been winning. Between equal stars, fit and strength count at their measured value. After that come two judgements of ours that the data could not settle: denying a champion they would play later in the series, and how natural the pick is for our player. A champion is starred for one player at most, even if two of them play it.
+**Stars.** The advice on our own picks turns this into three stars: one if the player really plays it, one if it fits this draft, one if it has been winning. Between equal stars, champions he has shown on stage go first, and then fit and strength count at their measured value. After that come two judgements of ours that the data could not settle: denying a champion they would play later in the series, and how natural the pick is for our player. A champion is starred for one player at most, even if two of them play it. Suggestions only fill roles that are probably still open. Where a flex pick makes that a guess, the coach can say who plays it. The forecast for the other side is not told.
 
 ## 7. Ideas that sounded right
 

@@ -1,6 +1,6 @@
 /** A Fearless series: who is playing, which champions are burned, and what the rest of the series looks like. */
 import model from "../data/model.json";
-import { type Forecaster, type Moment, preWeights, type Team } from "./forecast";
+import { type Forecaster, type Moment, type Plan, preWeights, type Team } from "./forecast";
 import { type Action, type Game, ROLE_IDS, type Role } from "./log";
 
 export type Who = "us" | "them";
@@ -24,6 +24,8 @@ export interface DraftGame {
   winner: Who | null;
   /** Who really played what, when this game comes from the archive. */
   seats?: { us: number[]; them: number[] };
+  /** Who plays what, where a coach has corrected our guess. */
+  plan?: Partial<Record<Who, Plan>>;
 }
 
 export const actor = (g: DraftGame, step: number): Who => (STEPS[step].first === g.weFirst ? "us" : "them");
@@ -88,6 +90,15 @@ export function moment(g: DraftGame, r: Rules, us: Team, them: Team, who: Who): 
     first: g.weFirst === (who === "us"),
     ours: picksOf(g, who),
     theirs: picksOf(g, who === "us" ? "them" : "us"),
+  };
+}
+
+/** The draft on the board from both sides of the table. They know their own plan. Ours they have to guess, like we do theirs. */
+export function table(g: DraftGame, r: Rules, us: Team, them: Team): Record<Who, Moment> {
+  const theirs = { ...them, plan: g.plan?.them };
+  return {
+    us: moment(g, r, { ...us, plan: g.plan?.us }, theirs, "us"),
+    them: moment(g, r, us, theirs, "them"),
   };
 }
 

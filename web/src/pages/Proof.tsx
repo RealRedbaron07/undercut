@@ -184,10 +184,12 @@ export function Proof() {
           <h2>What it can't see</h2>
           <ul className="limits">
             <li>Scrims and solo queue</li>
-            <li>
-              What a player did in {(totals.elsewhere / 1000).toFixed(0)},000 matches from other leagues: those only
-              teach it about champions
-            </li>
+            {totals.elsewhere > 0 && (
+              <li>
+                What a player did in {(totals.elsewhere / 1000).toFixed(0)},000 matches from other leagues: those only
+                teach it about champions
+              </li>
+            )}
             <li>New signings start with little history</li>
             <li>A draft moves win odds by about {beliefs.win.typical_swing} points. Players do the rest</li>
           </ul>

@@ -14,7 +14,7 @@ Built for [Sky's The Limit 2026](https://cloud9.devpost.com/), category 2: Macro
 
 - **What's left.** Both teams' champion pools face to face, with the champions both want in the middle. Move ahead to Game 4 or Game 5 and the ones that will probably be gone fade out. One tap shows only the champions that have been winning.
 - **Scout.** Where their jungler and support spend the first 14 minutes, on the map. The few habits that still stand out after ruling out luck. What they ban first, and what they ban last. And both line-ups head to head, ranked against the league.
-- **Draft.** A champ-select board that says what they are looking at, what they take if you leave it open and why, and your best picks with up to three stars: he plays it, it fits, it has been winning. Replay a real draft, or run a mock draft against a bot that picks like that opponent.
+- **Draft.** A champ-select board that says what they are looking at, what they take if you leave it open and why, and your best picks with up to three stars: he plays it, it fits, it has been winning. A flex pick? Tap the name under it to say who really plays it, and the advice follows. Replay a real draft, or run a mock draft against a bot that picks like that opponent.
 - **Stage sheet.** One printed page with portraits, redone after every game: the ban order with reasons, their likely picks by role, and what you answer with. A camera-safe version shows codes instead of champions.
 - **Drill.** A real draft with 20 or more champions gone, 30 seconds on the clock, you against the model.
 

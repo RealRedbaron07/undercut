@@ -127,6 +127,9 @@ function judge({ f, m, theirs, ahead }: Table) {
 }
 const known = (t: Table) => (a: PickAdvice) => proven(t.f, t.m.us.pids[a.role], a.role, a.champ);
 
+/** From here on a role counts as one we still have to fill. A flex pick can leave two of them half open. */
+const OPEN = 1 / 3;
+
 /** What to take next, whatever the role. */
 export function pickList(t: Table, k: number): PickAdvice[] {
   const { next, advise } = judge(t);
@@ -137,6 +140,7 @@ export function pickList(t: Table, k: number): PickAdvice[] {
         bestRole((r) => next.role[r] * next.by[r].p[champ]),
       ),
     )
+    .filter((a) => next.openRole[a.role] >= OPEN)
     .filter(known(t))
     .sort(best)
     .slice(0, k);
@@ -146,7 +150,7 @@ export function pickList(t: Table, k: number): PickAdvice[] {
 export function bestPerRole(t: Table): PickAdvice[] {
   const { next, advise } = judge(t);
   return lineup(
-    ROLE_IDS.filter((r) => next.openRole[r] > 0.5).map((r) => {
+    ROLE_IDS.filter((r) => next.openRole[r] >= OPEN).map((r) => {
       const { champs } = poolOf(t.f, t.m.us, r);
       return topOf(next.by[r].p, 14)
         .filter((champ) => champs.has(champ))
@@ -171,11 +175,13 @@ export function lineup(lists: PickAdvice[][], taken: PickAdvice[] = []): PickAdv
 const points = beliefs.beliefs.find((b) => b.id === "fit")!.per_unit!;
 
 /**
- * Stars first. Between equal stars: fit and strength, at the win-rate points they are really linked to, then two
- * judgements: denying them the champion for the rest of a Fearless series, and how natural it is for our player. With
- * fewer games left `series` shrinks, so late in a series the advice stops hoarding.
+ * Stars first, and between equal stars what the player has shown on stage. After that: fit and strength, at the win-rate
+ * points they are really linked to, then two judgements: denying them the champion for the rest of a Fearless series,
+ * and how natural it is for our player. With fewer games left `series` shrinks, so late in a series the advice stops
+ * hoarding.
  */
-const best = (a: PickAdvice, b: PickAdvice) => b.stars - a.stars || worth(b) - worth(a);
+const best = (a: PickAdvice, b: PickAdvice) =>
+  b.stars - a.stars || Number(a.fresh) - Number(b.fresh) || worth(b) - worth(a);
 const worth = (a: PickAdvice) =>
   points.fit * a.fit + points.strong * a.strong + 3 * a.series + 2 * Math.log(a.ours + 0.02);
 /** A whole line-up by the same rule: no amount of worth makes up for a star. */

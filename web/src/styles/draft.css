@@ -73,6 +73,34 @@
   color: var(--soft);
   font-size: 0.95rem;
 }
+/* Our guess who plays it. It looks like the plain name, with a line under it that says you can change it. */
+.seat {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--soft);
+}
+.seat select {
+  appearance: none;
+  background: none;
+  border: 0;
+  border-bottom: 1px dotted currentcolor;
+  border-radius: 0;
+  padding: 0;
+  color: inherit;
+  font: inherit;
+  font-size: 0.95rem;
+  field-sizing: content;
+  cursor: pointer;
+}
+.seat select:hover,
+.side[data-turn] .seat {
+  color: var(--ink);
+}
+.seat option {
+  background: var(--panel);
+  color: var(--ink);
+}
 .damage {
   display: grid;
   grid-template-columns: auto 1fr auto;

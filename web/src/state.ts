@@ -1,7 +1,7 @@
 import { createContext, useContext, useMemo } from "react";
 import { Book, historyBefore } from "./engine/book";
 import { Forecaster, type Moment, type Team } from "./engine/forecast";
-import { type Log, opponentOf, plays, type Series, sideOf } from "./engine/log";
+import { type Log, opponentOf, plays, type Role, type Series, sideOf } from "./engine/log";
 import type { Table } from "./engine/advice";
 import { lineup } from "./engine/scout";
 import { chancePlayed, type Score } from "./engine/odds";
@@ -13,6 +13,7 @@ import {
   lookAhead,
   type Rules,
   rules,
+  table,
   underway,
   type Who,
 } from "./engine/series";
@@ -48,6 +49,7 @@ export type Event =
   | { do: "bestOf"; value: number }
   | { do: "order"; weFirst?: boolean; weBlue?: boolean }
   | { do: "lock"; champ: number | null; call?: Call }
+  | { do: "plan"; who: Who; champ: number; role: Role }
   | { do: "undo" }
   | { do: "restart" }
   | { do: "load"; past: DraftGame[]; now: DraftGame }
@@ -86,6 +88,12 @@ export function reduce(s: State, e: Event): State {
       return isDone(s.now)
         ? s
         : { ...s, now: { ...s.now, steps: [...s.now.steps, e.champ] }, calls: e.call ? [...s.calls, e.call] : s.calls };
+    case "plan": {
+      // One seat, one champion: if another one was written down for it, that one is open again.
+      const kept = Object.entries(s.now.plan?.[e.who] ?? {}).filter(([, role]) => role !== e.role);
+      const plan = { ...s.now.plan, [e.who]: { ...Object.fromEntries(kept), [e.champ]: e.role } };
+      return { ...s, now: { ...s.now, plan } };
+    }
     case "undo":
       if (s.now.winner) return { ...s, now: { ...s.now, winner: null } };
       if (s.now.steps.length)
@@ -197,6 +205,7 @@ export const scoreOf = (s: Pick<State, "past" | "bestOf">): Score => ({
 /** The rest of the series from here, redone after every ban and pick. */
 export function deriveAhead(w: World, s: SeriesState): Ahead[] {
   const { unburned } = rules(w.log.champs.length, s.past);
+  const { us, them } = table(s.now, rules(w.log.champs.length, s.past, s.now), w.us, w.them).us;
   return lookAhead(
     w.f,
     w.us,
@@ -205,7 +214,7 @@ export function deriveAhead(w: World, s: SeriesState): Ahead[] {
     s.now.no,
     s.bestOf,
     chancePlayed(w.f, w.us.id, w.them.id, scoreOf(s)),
-    underway(w.f, s.now, w.us, w.them),
+    underway(w.f, s.now, us, them),
   );
 }
 

@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
-import { flip } from "./engine/forecast";
 import { decode, decodeElsewhere, type Log, type RawLog } from "./engine/log";
-import { moment, rules } from "./engine/series";
+import { rules, table } from "./engine/series";
 import { Draft } from "./pages/draft/Draft";
 import { Drill } from "./pages/Drill";
 import { Left } from "./pages/Left";
@@ -125,10 +124,7 @@ function Room({ log }: { log: Log }) {
     [log, state.us, state.them, state.moment],
   );
   const legal = useMemo(() => rules(log.champs.length, state.past, state.now), [log, state.past, state.now]);
-  const moments = useMemo(() => {
-    const us = moment(state.now, legal, world.us, world.them, "us");
-    return { us, them: flip(us) };
-  }, [state.now, legal, world]);
+  const moments = useMemo(() => table(state.now, legal, world.us, world.them), [state.now, legal, world]);
   const { past, now, bestOf } = state;
   const ahead = useMemo(() => deriveAhead(world, { past, now, bestOf }), [world, past, now, bestOf]);
   const desk: Desk = {
