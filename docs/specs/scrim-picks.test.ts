@@ -38,6 +38,7 @@ const game = (no: number, from: number): Game => {
     seats: [blue, red],
     actions: [...blue, ...red].map((s, i) => ({ pick: true, blue: i < 5, champ: s.champ })),
     early: [null, null],
+    drafted: false,
   };
 };
 const history: Series[] = [30, 20, 10].map((days, i) => ({
@@ -62,6 +63,7 @@ const log: Log = {
   ),
   leagues: ["Test"],
   series: history,
+  elsewhere: [],
 };
 const teams = [
   { id: "A", pids: ["a0", "a1", "a2", "a3", "a4"] },
@@ -128,7 +130,7 @@ describe("what scrims change", () => {
   it("touches nobody else, and nothing about the meta", () => {
     for (const r of [0, 1, 3, 4] as Role[]) expect(informed.habit(`a${r}`, r)).toEqual(plain.habit(`a${r}`, r));
     expect(informed.habit("b2", 2)).toEqual(plain.habit("b2", 2));
-    for (const key of ["fillShare", "form", "presence", "banRate", "meta"] as const)
+    for (const key of ["fillShare", "strength", "abroad", "contested", "home", "meta"] as const)
       expect(informed[key]).toEqual(plain[key]);
     expect(informed.book.rating("A")).toBe(plain.book.rating("A"));
   });

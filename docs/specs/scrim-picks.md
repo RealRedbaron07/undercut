@@ -8,8 +8,8 @@
 2. It opens a dialog with one text box, **Save** and **Clear**. One line per champion, copied from any spreadsheet:
 
    ```
-   2026-12-18, Loki, Cassiopeia
-   2026-12-17, Blaber, j4, 3
+   2026-10-01, Loki, Vex
+   2026-10-01, Blaber, j4, 3
    Vulcan, Bard
    ```
 
@@ -19,8 +19,8 @@
 
 ## Rules
 
-- A scrim game counts as half a stage game (`SCRIM_WEIGHT = 0.5`), and fades with time like one (`HALF_LIFE` in `book.ts`).
-- It counts for the player who did it and for nobody else: no meta, no synergy, no results, no other player's habits.
+- A scrim game counts as half a stage game (`SCRIM_WEIGHT = 0.5`), and fades with time like one (`half_life.own` and `half_life.slow` in `model.json`, read as `HL` in `book.ts`).
+- It counts for the player who did it and for nobody else: no meta, no pairs, no results (`winning` stays as it is), no other player's habits.
 - `played` keeps meaning stage games. Scrims get a field of their own, `scrims`.
 - Nothing after the chosen moment is ever read. Someone replaying October must not see December's scrims.
 - The picks are stored in `localStorage` under `undercut-scrims`, wrapped in try/catch like the rest of the app does. They are never sent anywhere.
@@ -72,4 +72,4 @@ Champion names: ignore case, spaces and punctuation; accept a clear beginning of
 
 - `docs/specs/scrim-picks.test.ts`, copied to `web/tests/scrims.test.ts`, passes, and so does everything else in `npm test`.
 - `npm run check` is clean and the IDE's inspections show nothing new.
-- By hand: paste `Loki, Cassiopeia, 4` for Cloud9 v LYON. Cassiopeia appears in Loki's pool with a dot. Clear it and she is gone. Reload and saved picks are still there.
+- By hand: paste `Loki, Vex, 4` for Cloud9 v LYON on Oct 3. Vex appears in Loki's pool with a dot. Clear it and she is gone. Reload and saved picks are still there.
