@@ -6,6 +6,8 @@ In every step, leave these alone: the `pipeline` folder, the tests that already 
 
 ## Step 1: the engine
 
+**Done**, and reviewed.
+
 1. Copy `docs/specs/scrim-picks.test.ts` to `web/tests/scrims.test.ts`. It fails now. That is the point.
 2. Write `web/src/engine/scrims.ts`, and change `book.ts`, `forecast.ts`, `advice.ts` and `explain.ts` in the same folder as the spec says.
 3. Work until `npm test` passes in the `web` folder, old tests included. Do not edit a test to make it pass.
@@ -14,9 +16,29 @@ No buttons or dialogs yet.
 
 ## Step 2: the interface
 
-1. Build what a coach sees, from the same spec: the button and the dialog on "What's left", saving, the dot on practised champions, and the "Scrims" tag on pick cards where it now says "Never on stage".
-2. Match the look of the existing pages. Use the colour tokens in `web/src/styles/base.css`, and keep text short.
-3. `npm run check` must be clean in the `web` folder.
+### First, from the review of step 1
+
+The engine is right. The reader stumbles over things coaches really paste. Put these cases in a new file, `web/tests/scrims-paste.test.ts`, see them fail, then fix `scrims.ts`.
+
+| Line | Now | Should be |
+| --- | --- | --- |
+| `01.10.2026, Loki, Vex` and `10/1/2026, Loki, Vex, 2` | "columns" | "date". Do not guess which number is the month |
+| `2026-10-01, Loki` | "player" | "columns" |
+| `Loki, Vex,` and `2026-10-01, Loki, Vex,` | "columns" | one game. An empty cell is a missing one |
+| `Loki, yi` and `Loki, ww` | guesses Vi, knows nothing | Master Yi and Warwick |
+| `Loki, Vex, 2026` and `Loki, Vex, 2.5` | 2,026 games | "columns". Games is a whole number from 1 to 99 |
+
+### Then what the coach sees
+
+1. **Button.** On "What's left", in the row with "Look ahead": **Add scrim picks**. Once something is saved it says **Scrim picks** and how many champions count right now.
+2. **Dialog.** A real `<dialog>`, opened the way `web/src/ui/EvidenceSheet.tsx` does it. One text box with a label, and the three lines from the spec as its placeholder. **Save** and **Clear**. Escape closes it without saving.
+3. **While typing**, under the box: how many lines were understood, then every line that was not, with a reason a coach understands. `Line 3: no champion called "Rize". Ryze?` · `Line 4: no player called "Lokki" in these two teams` · `Line 5: write the date as 2026-10-01` · `Line 6: write player, champion, games`. If lines are dated after the match on screen, say how many, and that they do not count yet.
+4. **Saving.** Keep the text he typed, not what you read out of it, in `localStorage` under `undercut-scrims`. Read it again when the match changes, because the line-ups change too. A good line for a player who is not on screen is not lost, it waits.
+5. **The dot.** On "What's left" a champion the player has practised gets a small dot, with the number of scrim games in its title. Practised champions are always among the five that are shown, the way the starred one is.
+6. **The tag.** A pick card says **Scrims** instead of "Never on stage", once, not twice. The "Into" list on Draft says it too, where it now says "never on stage".
+7. `web/src/engine/drill.ts` replays old drafts. No scrims there.
+
+Match the look of the existing pages: colour tokens from `web/src/styles/base.css`, short text, nothing new to learn. `npm run check` must be clean in the `web` folder.
 
 ## Step 3: check your own work with the IDE
 
