@@ -23,6 +23,7 @@ export interface Problem {
 
 const DAY = 86_400_000;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
+const DATE_LIKE = /^(?:\d{4}[-/.]\d{1,2}[-/.]\d{1,2}|\d{1,2}[./-]\d{1,2}[./-]\d{2,4})$/;
 const ALIASES: Record<string, string> = {
   asol: "aurelionsol",
   cass: "cassiopeia",
@@ -50,6 +51,8 @@ const ALIASES: Record<string, string> = {
   trist: "tristana",
   vel: "velkoz",
   xin: "xinzhao",
+  ww: "warwick",
+  yi: "masteryi",
 };
 
 const normalize = (value: string) => value.toLowerCase().replace(/[^a-z0-9]/g, "");
@@ -128,14 +131,24 @@ export function parseScrims(
     const line = raw.trim();
     if (!line) continue;
     const columns = line.split(/[,;\t]/).map((part) => part.trim());
+    while (columns.at(-1) === "") columns.pop();
     const header = columns.some((part) => ["date", "player", "champ", "champion", "games"].includes(normalize(part)));
     if (header) continue;
+
+    if (DATE_LIKE.test(columns[0]) && !DATE.test(columns[0])) {
+      problems.push({ line: index + 1, text: line, why: "date" });
+      continue;
+    }
+    const hasDate = DATE.test(columns[0]);
+    if (hasDate && columns.length < 3) {
+      problems.push({ line: index + 1, text: line, why: "columns" });
+      continue;
+    }
 
     let date = yesterday;
     let playerName: string;
     let champName: string;
-    let games = 1;
-    const hasDate = columns.length >= 3 && DATE.test(columns[0]);
+    let gamesText: string | undefined;
     if (columns.length === 2) {
       [playerName, champName] = columns;
     } else if (columns.length === 3 && hasDate) {
@@ -148,7 +161,7 @@ export function parseScrims(
       [, playerName, champName] = columns;
     } else if (columns.length === 3) {
       [playerName, champName] = columns;
-      games = Number(columns[2]);
+      gamesText = columns[2];
     } else if (columns.length === 4 && hasDate) {
       const parsed = dateAt(columns[0]);
       if (parsed === undefined) {
@@ -157,13 +170,19 @@ export function parseScrims(
       }
       date = parsed;
       [, playerName, champName] = columns;
-      games = Number(columns[3]);
+      gamesText = columns[3];
     } else {
       problems.push({ line: index + 1, text: line, why: "columns" });
       continue;
     }
 
-    if (!playerName || !champName || columns.some((part) => !part) || !Number.isFinite(games) || games <= 0) {
+    const games = gamesText === undefined ? 1 : Number(gamesText);
+    if (
+      !playerName ||
+      !champName ||
+      columns.some((part) => !part) ||
+      (gamesText !== undefined && (!/^\d+$/.test(gamesText) || !Number.isInteger(games) || games < 1 || games > 99))
+    ) {
       problems.push({ line: index + 1, text: line, why: "columns" });
       continue;
     }

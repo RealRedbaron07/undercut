@@ -149,7 +149,7 @@ function OurPick({ best }: { best: PickAdvice[] }) {
             {c.why.map((w) => (
               <Tag key={w}>{w}</Tag>
             ))}
-            {c.fresh && <em className="fresh">Never on stage</em>}
+            {c.fresh && !c.why.includes("Scrims") && <em className="fresh">Never on stage</em>}
             {c.series >= WANTED && (
               <em className="hot" title={`Leave it and ${short(them)} play it this series`}>
                 {short(them)} want it {pct(c.series)}
@@ -190,7 +190,13 @@ function Into() {
               <Champ champ={log.champs[champ]} size={44} />
               <span>
                 <b>{name(champ)}</b>
-                <small>{games ? `${games} ${games === 1 ? "game" : "games"} on it` : "never on stage"}</small>
+                <small>
+                  {games
+                    ? `${games} ${games === 1 ? "game" : "games"} on it`
+                    : f.habit(us.pids[enemy.role], enemy.role).scrims[champ] > 0
+                      ? "Scrims"
+                      : "never on stage"}
+                </small>
               </span>
             </button>
           </li>

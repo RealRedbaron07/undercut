@@ -7,6 +7,7 @@ import { useDesk, useTable } from "../state";
 import { pct, Switch } from "../ui/bits";
 import { Champ } from "../ui/Champ";
 import { RoleIcon } from "../ui/Role";
+import { ScrimsDialog } from "../ui/Scrims";
 import { Star } from "../ui/Star";
 
 const SHOWN = 5;
@@ -26,17 +27,20 @@ interface Option {
   gone: boolean;
   /** Chance it is still open in the game we are looking at. */
   there: number;
+  scrims: Record<Who, number>;
 }
 
 /** The question every Fearless draft comes down to, answered with two champion pools facing each other. */
 export function Left() {
-  const { state, ahead, short } = useDesk();
+  const { state, ahead, short, world, scrimText, saveScrims } = useDesk();
   /** Games ahead of the next one, so another opponent or the next game starts at "Now" again. */
   const [look, setLook] = useState(0);
   const [only, setOnly] = useState<Only | null>(null);
+  const [scrimsOpen, setScrimsOpen] = useState(false);
   const game = ahead.some((a) => a.game === state.now.no + look) ? state.now.no + look : state.now.no;
   const table = useTable();
   const best = useMemo(() => bestPerRole(table), [table]);
+  const scrimChampions = new Set(world.scrims.filter((pick) => pick.date <= world.now).map((pick) => pick.champ)).size;
   const burned = [...state.past, state.now].reduce(
     (n, g) => n + picksOf(g, "us").length + picksOf(g, "them").length,
     0,
@@ -53,6 +57,11 @@ export function Left() {
           </p>
         )}
         <div className="tools">
+          <button type="button" onClick={() => setScrimsOpen(true)}>
+            {scrimText
+              ? `Scrim picks · ${scrimChampions} ${scrimChampions === 1 ? "champion" : "champions"}`
+              : "Add scrim picks"}
+          </button>
           <Switch
             label="Look ahead"
             value={game}
@@ -99,6 +108,7 @@ export function Left() {
           />
         ))}
       </div>
+      <ScrimsDialog open={scrimsOpen} close={() => setScrimsOpen(false)} value={scrimText} save={saveScrims} />
     </>
   );
 }
@@ -113,19 +123,32 @@ function Lane({ role, game, only, best }: { role: Role; game: number; only: Only
     const gone = goneIn(game, state.past, state.now);
     const pools = { us: poolOf(f, us, role), them: poolOf(f, them, role) };
     const usual = { us: f.pool(us.pids[role], role, all), them: f.pool(them.pids[role], role, all) };
+    const scrims = { us: f.habit(us.pids[role], role).scrims, them: f.habit(them.pids[role], role).scrims };
     const options = [...new Set([...pools.us.champs, ...pools.them.champs])].map((c): Option => ({
       champ: c,
       weight: { us: pools.us.champs.has(c) ? usual.us[c] : 0, them: pools.them.champs.has(c) ? usual.them[c] : 0 },
       gone: gone.has(c),
       there: rules.unburned[c] ? at.open[c] : 0,
+      scrims: { us: scrims.us[c], them: scrims.them[c] },
     }));
-    const side = (list: Option[], by: (o: Option) => number) => {
-      const sorted = list.sort((a, b) => by(b) - by(a));
+    const side = (list: Option[], by: (o: Option) => number, practice: (o: Option) => number) => {
+      const sorted = list.sort((a, b) => Number(practice(b) > 0) - Number(practice(a) > 0) || by(b) - by(a));
       const left = sorted.filter((o) => !o.gone);
       const open = left.slice(0, SHOWN);
       // The one with the star is always on show.
       const star = left.find((o) => o.champ === best);
-      if (star && !open.includes(star)) open[SHOWN - 1] = star;
+      if (star && !open.includes(star)) {
+        let replace = -1;
+        for (let i = open.length - 1; i >= 0; i--) {
+          if (!practice(open[i])) {
+            replace = i;
+            break;
+          }
+        }
+        if (replace >= 0) open[replace] = star;
+        else if (open.length < SHOWN) open.push(star);
+        else open[SHOWN - 1] = star;
+      }
       return { open, more: left.filter((o) => !open.includes(o)), lost: sorted.filter((o) => o.gone).slice(0, 4) };
     };
     return {
@@ -133,14 +156,17 @@ function Lane({ role, game, only, best }: { role: Role; game: number; only: Only
       mine: side(
         options.filter((o) => o.weight.us && !o.weight.them),
         (o) => o.weight.us,
+        (o) => o.scrims.us,
       ),
       both: side(
         options.filter((o) => o.weight.us && o.weight.them),
         (o) => o.weight.us + o.weight.them,
+        (o) => o.scrims.us + o.scrims.them,
       ),
       theirs: side(
         options.filter((o) => !o.weight.us && o.weight.them),
         (o) => o.weight.them,
+        (o) => o.scrims.them,
       ),
       count: {
         us: options.filter((o) => o.weight.us && !o.gone).length,
@@ -157,6 +183,7 @@ function Lane({ role, game, only, best }: { role: Role; game: number; only: Only
           champ={log.champs[o.champ]}
           tone={tone}
           size={56}
+          scrims={tone === "us" ? o.scrims.us : tone === "them" ? o.scrims.them : o.scrims.us + o.scrims.them}
           best={tone !== "them" && o.champ === best}
           there={game === state.now.no ? 1 : 0.12 + 0.88 * o.there ** 1.6}
         />

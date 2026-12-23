@@ -208,6 +208,16 @@ button.quiet {
   right: 1px;
   filter: drop-shadow(0 1px 2px rgb(0 0 0 / 0.8));
 }
+.champ-scrims {
+  position: absolute;
+  bottom: 3px;
+  left: 3px;
+  width: 9px;
+  height: 9px;
+  border: 2px solid var(--bg);
+  border-radius: 50%;
+  background: var(--both);
+}
 .role {
   flex: none;
   fill: none;
@@ -435,6 +445,59 @@ button.quiet {
   max-width: 52ch;
   margin: 0 auto;
   padding: 90px 24px;
+}
+
+/* ---- local scrim picks ---- */
+.scrims-dialog {
+  width: min(620px, calc(100vw - 32px));
+  max-height: calc(100dvh - 32px);
+  border: 1px solid var(--edge);
+  padding: 0;
+  background: var(--panel);
+  color: var(--ink);
+}
+.scrims-dialog::backdrop {
+  background: rgb(0 0 0 / 0.65);
+}
+.scrims-body {
+  display: grid;
+  gap: 12px;
+  padding: 22px;
+}
+.scrims-label {
+  color: var(--soft);
+  font-weight: 600;
+}
+.scrims-dialog textarea {
+  width: 100%;
+  min-height: 180px;
+  resize: vertical;
+  border: 1px solid var(--line);
+  padding: 10px;
+  background: var(--bg);
+  color: var(--ink);
+  font: inherit;
+}
+.scrims-feedback {
+  display: grid;
+  gap: 6px;
+  color: var(--soft);
+  font-size: 0.9rem;
+}
+.scrims-feedback ul {
+  display: grid;
+  gap: 5px;
+  max-height: 9em;
+  overflow: auto;
+}
+.scrims-feedback li {
+  border-top: 1px solid var(--line);
+  padding-top: 4px;
+}
+.scrims-actions {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
 }
 
 /* ---- the games behind a number ---- */

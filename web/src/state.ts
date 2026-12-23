@@ -3,6 +3,7 @@ import { Book, historyBefore } from "./engine/book";
 import { Forecaster, type Moment, type Team } from "./engine/forecast";
 import { type Log, opponentOf, plays, type Role, type Series, sideOf } from "./engine/log";
 import type { Table } from "./engine/advice";
+import { parseScrims, type ScrimPick } from "./engine/scrims";
 import { lineup } from "./engine/scout";
 import { chancePlayed, type Score } from "./engine/odds";
 import {
@@ -127,9 +128,12 @@ export function reduce(s: State, e: Event): State {
 export interface World {
   log: Log;
   history: Series[];
+  /** The instant at which this forecast is standing. */
+  now: number;
   /** The real series we are standing in front of, if any. */
   real: Series | null;
   f: Forecaster;
+  scrims: ScrimPick[];
   us: Team;
   them: Team;
 }
@@ -137,12 +141,11 @@ export interface World {
 const DAY = 86_400_000;
 
 /** Everything knowable at the chosen moment. Nothing later is ever read. */
-export function buildWorld(log: Log, us: string, them: string, moment: string): World {
+export function buildWorld(log: Log, us: string, them: string, moment: string, scrimText = ""): World {
   const real = log.series.find((s) => s.id === moment) ?? null;
   const history = real ? historyBefore(log, real.id) : log.series;
   const last = history.filter((s) => plays(s, them)).at(-1) ?? history.at(-1)!;
   const now = real ? real.date : log.series.at(-1)!.date + DAY;
-  const f = new Forecaster(new Book(log, now, real ? real.league : last.league, history));
   const seats = (team: string) => {
     if (real) {
       const g = real.games[0];
@@ -150,7 +153,11 @@ export function buildWorld(log: Log, us: string, them: string, moment: string): 
     }
     return lineup(history, team) ?? ["", "", "", "", ""];
   };
-  return { log, history, real, f, us: { id: us, pids: seats(us) }, them: { id: them, pids: seats(them) } };
+  const ourTeam = { id: us, pids: seats(us) },
+    theirTeam = { id: them, pids: seats(them) };
+  const scrims = parseScrims(scrimText, log, [ourTeam, theirTeam], now).picks;
+  const f = new Forecaster(new Book(log, now, real ? real.league : last.league, history, scrims));
+  return { log, history, now, real, f, scrims, us: ourTeam, them: theirTeam };
 }
 
 /** A real series, stopped just before one of its games: everything earlier is played, nothing later is known. */
@@ -172,6 +179,9 @@ export interface Desk {
   rules: Rules;
   /** The draft on the board, seen from each side of the table. */
   moments: Record<Who, Moment>;
+  /** Paste saved locally by the coach; never sent to the server. */
+  scrimText: string;
+  saveScrims: (text: string) => void;
   /** This game and the ones after it. */
   ahead: Ahead[];
   go: (t: Tab) => void;

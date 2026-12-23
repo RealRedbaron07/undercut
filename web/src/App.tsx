@@ -28,6 +28,25 @@ import { SeriesStrip } from "./ui/Series";
 
 /** A reload in the middle of a series must not lose it. One browser, one series; private windows simply start fresh. */
 const SAVED = "undercut-series-2";
+const SCRIMS = "undercut-scrims";
+
+function restoreScrims(): string {
+  try {
+    return localStorage.getItem(SCRIMS) ?? "";
+  } catch {
+    return "";
+  }
+}
+
+function rememberScrims(text: string): void {
+  try {
+    if (text) localStorage.setItem(SCRIMS, text);
+    else localStorage.removeItem(SCRIMS);
+  } catch {
+    /* storage is off: keep going without it */
+  }
+}
+
 function restore(log: Log): State | null {
   try {
     const s = JSON.parse(localStorage.getItem(SAVED) ?? "null") as State | null;
@@ -103,6 +122,11 @@ function Room({ log }: { log: Log }) {
       ...standBefore(last, CLOUD9, 3),
     };
   });
+  const [scrimText, setScrimText] = useState(restoreScrims);
+  const saveScrims = useCallback((text: string) => {
+    rememberScrims(text);
+    setScrimText(text);
+  }, []);
   useEffect(() => remember(state), [state]);
   const [tab, setTab] = useState<Tab>(tabFromHash);
   const [evidence, setEvidence] = useState<Evidence | null>(null);
@@ -120,8 +144,8 @@ function Room({ log }: { log: Log }) {
   }, []);
 
   const world = useMemo(
-    () => buildWorld(log, state.us, state.them, state.moment),
-    [log, state.us, state.them, state.moment],
+    () => buildWorld(log, state.us, state.them, state.moment, scrimText),
+    [log, state.us, state.them, state.moment, scrimText],
   );
   const legal = useMemo(() => rules(log.champs.length, state.past, state.now), [log, state.past, state.now]);
   const moments = useMemo(() => table(state.now, legal, world.us, world.them), [state.now, legal, world]);
@@ -133,6 +157,8 @@ function Room({ log }: { log: Log }) {
     world,
     rules: legal,
     moments,
+    scrimText,
+    saveScrims,
     ahead,
     go,
     show: setEvidence,
