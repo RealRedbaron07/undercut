@@ -56,7 +56,7 @@ make dev         # http://localhost:5173
 make test        # guard, lint, types, tests, and Python against TypeScript
 ```
 
-In PyCharm, WebStorm or any other JetBrains IDE the everyday steps are ready-made run configurations: *1 Set up*, *2 Open the app* and *3 Run all tests*.
+In PyCharm, WebStorm or any other JetBrains IDE the everyday steps are ready-made run configurations: *1 Set up*, *2 Open the app*, *3 Run all tests* and *4 Build the site*.
 
 The finished site is static. The model runs in the browser, there is no server, and nothing a coach does is sent anywhere.
 

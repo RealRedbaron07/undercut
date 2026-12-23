@@ -53,7 +53,7 @@ The biggest jump came out of the third row. Before it, Undercut named the exact 
 
 _Alp: replace this section with what you really did. Keep it specific, with a screenshot or two._
 
-- [x] The project opens in PyCharm with three shared run configurations: set up, open the app, run all tests
+- [x] The project opens in PyCharm with four shared run configurations: set up, open the app, run all tests, build the site
 - [ ] Which version, and how Air and Junie were set up
 - [ ] The feature built there: `docs/specs/scrim-picks.md`, from failing tests to merged
 - [ ] What the agent got wrong and how you caught it (tests, inspections, debugger)

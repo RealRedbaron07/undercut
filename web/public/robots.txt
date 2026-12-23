@@ -1,0 +1,3 @@
+# The demo is for the judges, not for search engines: it carries licensed match data until judging ends.
+User-agent: *
+Disallow: /
