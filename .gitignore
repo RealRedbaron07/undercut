@@ -1,0 +1,39 @@
+# Sky's The Limit 2026 hackathon data: licensed, must not be committed
+stl-hackathon-2026-grid-starter/
+*.zst
+*.jsonl
+*.parquet
+*.pkl
+*.sqlite
+*.duckdb
+/data/
+
+# Built from that data, so it stays on your machine too (make data)
+web/public/data/
+web/tests/golden.json
+
+# Riot's portraits and map, fetched from Data Dragon (make portraits)
+web/public/img/
+
+# Tooling
+__pycache__/
+*.pyc
+*.egg-info/
+build/
+.venv/
+.ruff_cache/
+node_modules/
+dist/
+*.log
+.DS_Store
+.vercel
+.netlify
+
+# Personal IDE state. Shared settings and run configurations are committed.
+.idea/workspace.xml
+.idea/tasks.xml
+.idea/usage.statistics.xml
+.idea/shelf/
+.idea/httpRequests/
+.idea/dataSources*
+.idea/AugmentWebviewStateStore.xml

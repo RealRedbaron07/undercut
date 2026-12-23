@@ -1,0 +1,3 @@
+#!/bin/sh
+# Licensed match data must never reach Git. Switch this on once with: make setup
+exec python3 "$(git rev-parse --show-toplevel)/scripts/guard.py"

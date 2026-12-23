@@ -1,0 +1,40 @@
+[project]
+name = "undercut-pipeline"
+version = "1.0.0"
+description = "Turns the hackathon's GRID feeds into the small files the Undercut app runs on."
+requires-python = ">=3.12"
+license = "MIT"
+dependencies = [
+  "lightgbm>=4.5",
+  "numpy>=2.1",
+  "orjson>=3.10",
+  "pandas>=2.2",
+  "pyarrow>=17",
+  "scipy>=1.14",
+  "zstandard>=0.23",
+]
+
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+# Scripts, not a library: only the dependencies above get installed.
+[tool.setuptools]
+packages = []
+
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+extend-exclude = ["web"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "SIM", "RUF"]
+ignore = [
+  "E501",   # long strings stay on one line; the formatter handles the code
+  "E731",   # short named lambdas read better than one-line functions here
+  "RUF001", # typographic dashes in text shown to people
+  "RUF002",
+  "RUF005",
+  "B905",   # zips here are over lists built side by side
+  "B023",   # lambdas are used immediately, inside the loop that defines them
+]
