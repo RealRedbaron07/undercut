@@ -167,6 +167,15 @@ describe("what the app tells a coach to do", () => {
     // Nothing else to offer: better one good pick than the same one twice.
     expect(who([pick(7, 2, 2)], [pick(7, 3, 2)])).toEqual([7]);
   });
+  it("stars the same pick on every page: with equal stars, the one he has shown on stage", () => {
+    const pick = (champ: number, stars: number, fresh: boolean, ours: number): PickAdvice => ({
+      ...{ fit: 0, strong: 0, series: 0, why: [], role: 2, champ, stars, fresh, ours },
+    });
+    const star = (...list: PickAdvice[]) => lineup([list]).map((p) => p.champ);
+    expect(star(pick(1, 2, true, 0.6), pick(2, 2, false, 0.01))).toEqual([2]);
+    // A star still counts for more than the stage.
+    expect(star(pick(1, 3, true, 0.01), pick(2, 2, false, 0.6))).toEqual([1]);
+  });
   it("answers a pick only with champions that player brings, however popular another one is", () => {
     const { legal } = stand(BANS),
       wide = trending(0);

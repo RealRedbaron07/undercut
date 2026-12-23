@@ -194,8 +194,8 @@ const best = (a: PickAdvice, b: PickAdvice) =>
   b.stars - a.stars || Number(a.fresh) - Number(b.fresh) || worth(b) - worth(a);
 const worth = (a: PickAdvice) =>
   points.fit * a.fit + points.strong * a.strong + 3 * a.series + 2 * Math.log(a.ours + 0.02);
-/** A whole line-up by the same rule: no amount of worth makes up for a star. */
-const total = (picks: PickAdvice[]) => picks.reduce((s, a) => s + 1000 * a.stars + worth(a), 0);
+/** A whole line-up by the same rule: no amount of worth makes up for a star, or for having shown it on stage. */
+const total = (picks: PickAdvice[]) => picks.reduce((s, a) => s + 1000 * a.stars - 100 * Number(a.fresh) + worth(a), 0);
 
 export interface Answer {
   champ: number;
