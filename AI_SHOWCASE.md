@@ -6,7 +6,7 @@ Undercut was built by one person who plays League, directing AI agents. This pag
 
 | | |
 | --- | --- |
-| **Alp** | Chose the problem and the idea, supplied League knowledge and hypotheses, judged every version, and turned things down |
+| **Alp** | Chose the problem and the idea, supplied League knowledge and hypotheses, judged every version, turned things down, and used the finished app in the browser himself |
 | **Claude** (chat, with a Linux workspace) | Read the data, built and tested the model, wrote the code outside the JetBrains part, checked results against outside sources, wrote Junie's orders and reviewed its work |
 | **Junie** (JetBrains Air in PyCharm 2026.3.2) | Built Scrim picks, engine and interface, from a failing test, and checked itself with the IDE's inspections |
 
@@ -67,6 +67,8 @@ Everything above was built without an IDE. One feature was kept back for PyCharm
 | **1. Engine**, 5 minutes | Copied the test, watched it fail, and worked until 65 tests were green, the parity test with Python among them. Added on its own that practice in one role does not count in another | The maths was right at the first go. The reader was not ready for people: `01.10.2026` got the wrong message, one comma too many broke a line, "yi" was answered with "Vi?", and a year in the last column meant 2,026 games |
 | **2. Interface**, 6 minutes | Turned each finding into a failing test, fixed it, then built the button, the dialog, saving, the dot and the tag. Reading its orders again, it caught a mistake of its own: the starred pick pushed the likeliest champion off the page. Said openly that it had not opened a browser | In a browser: select some text, let go of the mouse outside the dialog, and everything you pasted is gone. The button pushed the page down. Nobody could know what the dot meant. A champion practised once was the best pick for the role and still not on a card |
 | **3. Fixes and the IDE**, 10 minutes | Five more tests first, then the fixes. After that PyCharm's inspections on 16 files, through the IDE's own tools, and [notes](docs/junie-notes.md) on what they said | Two touches on the layout |
+
+**The last check was Alp's.** He used the finished feature in the browser himself: added `Loki, Vex, 4`, saved it, and went into the replay of that Game 3. His verdict: "looks all good lowk, wrap it up".
 
 **What PyCharm added.** The inspections found nothing wrong in the new files. What they did flag elsewhere were false alarms, and Junie explained each one instead of "fixing" it: a link that is really a page switch, CSS variables that are set in the code, a test copied on purpose.
 
