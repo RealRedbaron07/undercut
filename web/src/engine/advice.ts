@@ -1,0 +1,193 @@
+/** What to do with the forecast: who to ban, what to take, and how to answer. */
+import { type Rating, rate } from "./explain";
+import { type Forecaster, ifLeftOpen, likelyLaner, type Moment, type Team, topOf } from "./forecast";
+import { ROLE_IDS, type Role, type Series } from "./log";
+import { type LaneRecord, laneRecord } from "./scout";
+import { type Ahead, type DraftGame, laterWant } from "./series";
+
+/** The role with the highest score. */
+export const bestRole = (score: (r: Role) => number): Role =>
+  ROLE_IDS.reduce((best, r) => (score(r) > score(best) ? r : best));
+
+export interface BanAdvice {
+  champ: number;
+  role: Role;
+  /** How often they really take a champion like this when it is left open. */
+  chance: number;
+  /** What that player most likely takes instead. */
+  instead: number[];
+  games: number;
+  wins: number;
+  /** We might want it ourselves: a pick removes it for the whole series, a ban for one game. */
+  weWant: number;
+}
+
+/** Seen often enough to put on a coach's sheet: a handful of recent stage games in the role, or this player has done it before. */
+export function proven(f: Forecaster, pid: string, r: Role, champ: number): boolean {
+  return f.book.fill[r][champ] >= 3 || f.habit(pid, r).played[champ] >= 2;
+}
+
+/** With fewer stage games than this we cannot say what a player has left. */
+const FEW = 15;
+
+export interface PlayerPool {
+  champs: Set<number>;
+  /** Stage games we have seen him play. */
+  games: number;
+  /** Too few to know him: most of `champs` is what we expect, not what he has shown. */
+  few: boolean;
+}
+
+/**
+ * The champions a player brings: shown on stage more than once, in heavy use right now, or shown once and banned ever
+ * since. For someone we have hardly seen, the ten we expect most, which is mostly what his role plays right now.
+ */
+export function poolOf(f: Forecaster, team: Team, r: Role): PlayerPool {
+  const pid = team.pids[r];
+  const { played, own } = f.habit(pid, r);
+  const banned = f.targeted(team.id, pid);
+  const games = played.reduce((a, b) => a + b, 0);
+  const few = games < FEW;
+  const expected = few ? f.pool(pid, r, new Uint8Array(f.n).fill(1)) : [];
+  const champs = new Set(topOf(expected, 10).filter((c) => expected[c] > 0.01));
+  for (let c = 0; c < f.n; c++) if (played[c] >= 3 || own[c] > 0.03 || banned[c] > 0.2) champs.add(c);
+  return { champs, games, few };
+}
+
+/** `m` is seen from the team we are banning against. */
+export function banList(f: Forecaster, m: Moment, ours: Moment, k: number): BanAdvice[] {
+  const wish = f.wish(m),
+    want = f.wish(ours);
+  const enemy = f.roles(m.theirs, m.them),
+    mine = f.roles(m.ours, m.us);
+  const openRole = ROLE_IDS.map((r) => 1 - mine.reduce((s, row) => s + row[r], 0));
+  const by = ROLE_IDS.map((r) => (openRole[r] > 0.02 ? f.eventually(m, r, enemy) : null));
+  const roleOf = (champ: number) => bestRole((r) => (by[r]?.[champ] ?? 0) * openRole[r]);
+  const sound = topOf(wish, k + 10).filter((c) => proven(f, m.us.pids[roleOf(c)], roleOf(c), c));
+  return sound.slice(0, k).map((champ) => {
+    const role = roleOf(champ);
+    const h = f.habit(m.us.pids[role], role);
+    const rest = by[role]!.map((v, c) => (c === champ ? 0 : v));
+    return {
+      champ,
+      role,
+      chance: ifLeftOpen(wish[champ]),
+      instead: topOf(rest, 2),
+      games: h.played[champ],
+      wins: h.wins[champ],
+      weWant: ifLeftOpen(want[champ]),
+    };
+  });
+}
+
+export interface PickAdvice extends Rating {
+  champ: number;
+  role: Role;
+  /** How natural the pick is for our own player. */
+  ours: number;
+  /** Leave it and they play it at some point before the series ends, this game included. */
+  series: number;
+}
+
+/** Everything pick advice needs to know about the moment. `m` is ours, `theirs` the same moment from the other side. */
+export interface Table {
+  f: Forecaster;
+  m: Moment;
+  theirs: Moment;
+  ahead: Ahead[];
+}
+
+/** From this chance on, leaving a champion means handing it over. */
+export const WANTED = 1 / 3;
+
+function judge({ f, m, theirs, ahead }: Table) {
+  const next = f.next(m),
+    wish = f.wish(theirs),
+    later = laterWant(ahead, "them");
+  const advise = (champ: number, role: Role): PickAdvice => {
+    const now = ifLeftOpen(wish[champ]);
+    return {
+      champ,
+      role,
+      ours: next.p[champ],
+      series: now + (1 - now) * later[champ],
+      ...rate(f, m, role, champ, next.by[role].clues, next.by[role].p),
+    };
+  };
+  return { next, advise };
+}
+const known = (t: Table) => (a: PickAdvice) => proven(t.f, t.m.us.pids[a.role], a.role, a.champ);
+
+/** What to take next, whatever the role. */
+export function pickList(t: Table, k: number): PickAdvice[] {
+  const { next, advise } = judge(t);
+  return topOf(next.p, 14)
+    .map((champ) =>
+      advise(
+        champ,
+        bestRole((r) => next.role[r] * next.by[r].p[champ]),
+      ),
+    )
+    .filter(known(t))
+    .sort(best)
+    .slice(0, k);
+}
+
+/** The best pick for every role we have not filled yet, out of what that player really plays. */
+export function bestPerRole(t: Table): PickAdvice[] {
+  const { next, advise } = judge(t);
+  return ROLE_IDS.filter((r) => next.openRole[r] > 0.5).flatMap((r) => {
+    const { champs } = poolOf(t.f, t.m.us, r);
+    return topOf(next.by[r].p, 14)
+      .filter((champ) => champs.has(champ))
+      .map((champ) => advise(champ, r))
+      .filter(known(t))
+      .sort(best)
+      .slice(0, 1);
+  });
+}
+
+/**
+ * Stars first. Between equal stars: fit, at the win-rate points it is really linked to (2.2 per unit, measured in
+ * pipeline/beliefs.py), then two judgements: denying them the champion for the rest of a Fearless series, and how
+ * natural it is for our player. With fewer games left `series` shrinks, so late in a series the advice stops hoarding.
+ */
+const best = (a: PickAdvice, b: PickAdvice) => b.stars - a.stars || worth(b) - worth(a);
+const worth = (a: PickAdvice) => 2.2 * a.fit + 3 * a.series + 2 * Math.log(a.ours + 0.02);
+
+export interface Answer {
+  champ: number;
+  /** Stage games our player has on it. */
+  games: number;
+  record: LaneRecord;
+}
+
+/** Answers our player really has, ranked by how often pros use them into this champion and how much that player uses them. */
+export function answers(
+  f: Forecaster,
+  history: Series[],
+  us: Team,
+  r: Role,
+  enemy: number,
+  open: Uint8Array,
+  k: number,
+): Answer[] {
+  const pool = f.pool(us.pids[r], r, open),
+    legal = f.legal(us.pids[r], r, open);
+  const s = pool.map((v, c) =>
+    legal[c] && c !== enemy && v > 0.004 && proven(f, us.pids[r], r, c)
+      ? Math.exp(Math.log(v) * 0.7 + 1.2 * f.laneAnswer(r, c, enemy))
+      : 0,
+  );
+  const { played } = f.habit(us.pids[r], r);
+  return topOf(s, k).map((champ) => ({ champ, games: played[champ], record: laneRecord(history, r, champ, enemy) }));
+}
+
+/** The enemy champion that just locked in, with the role we think it plays. */
+export function lastEnemyPick(f: Forecaster, g: DraftGame, m: Moment): { champ: number; role: Role } | null {
+  const champ = m.theirs.at(-1);
+  if (champ === undefined || g.steps.at(-1) !== champ) return null;
+  const roles = f.roles(m.theirs, m.them);
+  const role = ROLE_IDS.find((r) => likelyLaner(roles, m.theirs, r) === champ);
+  return role === undefined ? null : { champ, role };
+}
