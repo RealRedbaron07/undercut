@@ -17,6 +17,8 @@ export interface Problem {
   line: number;
   text: string;
   why: "columns" | "date" | "player" | "champion";
+  /** The exact player or champion text that could not be read. */
+  word?: string;
   /** The closest champion name, if one is close. */
   guess?: string;
 }
@@ -132,9 +134,11 @@ export function parseScrims(
     if (!line) continue;
     const columns = line.split(/[,;\t]/).map((part) => part.trim());
     while (columns.at(-1) === "") columns.pop();
+    if (!columns.length) continue;
     const header = columns.some((part) => ["date", "player", "champ", "champion", "games"].includes(normalize(part)));
     if (header) continue;
 
+    if (columns.length >= 3 && columns[0] === "") columns.shift();
     if (DATE_LIKE.test(columns[0]) && !DATE.test(columns[0])) {
       problems.push({ line: index + 1, text: line, why: "date" });
       continue;
@@ -188,7 +192,7 @@ export function parseScrims(
     }
     const matches = players.get(normalize(playerName));
     if (!matches || matches.length !== 1) {
-      problems.push({ line: index + 1, text: line, why: "player" });
+      problems.push({ line: index + 1, text: line, why: "player", word: playerName });
       continue;
     }
     const champion = resolveChampion(champName);
@@ -197,6 +201,7 @@ export function parseScrims(
         line: index + 1,
         text: line,
         why: "champion",
+        word: champName,
         ...(champion.guess ? { guess: champion.guess } : {}),
       });
       continue;

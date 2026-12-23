@@ -40,6 +40,7 @@ export function Left() {
   const game = ahead.some((a) => a.game === state.now.no + look) ? state.now.no + look : state.now.no;
   const table = useTable();
   const best = useMemo(() => bestPerRole(table), [table]);
+  const practiced = world.scrims.some((pick) => pick.date <= world.now);
   const scrimChampions = new Set(world.scrims.filter((pick) => pick.date <= world.now).map((pick) => pick.champ)).size;
   const burned = [...state.past, state.now].reduce(
     (n, g) => n + picksOf(g, "us").length + picksOf(g, "them").length,
@@ -51,17 +52,21 @@ export function Left() {
         <h1>
           What's left <span>{burned ? `${burned} champions gone` : "nothing burned yet"}</span>
         </h1>
-        {best.length > 0 && game === state.now.no && (
+        {((best.length > 0 && game === state.now.no) || practiced) && (
           <p className="starred">
-            <Star /> our best pick per role
+            {best.length > 0 && game === state.now.no && (
+              <span className="star-legend">
+                <Star /> our best pick per role
+              </span>
+            )}
+            {practiced && (
+              <span className="scrim-legend">
+                <span className="scrim-legend-dot" aria-hidden="true" /> practised in scrims
+              </span>
+            )}
           </p>
         )}
         <div className="tools">
-          <button type="button" onClick={() => setScrimsOpen(true)}>
-            {scrimText
-              ? `Scrim picks · ${scrimChampions} ${scrimChampions === 1 ? "champion" : "champions"}`
-              : "Add scrim picks"}
-          </button>
           <Switch
             label="Look ahead"
             value={game}
@@ -91,7 +96,14 @@ export function Left() {
           </div>
         </div>
       </div>
-      {burned > 0 && <p className="rule">A picked champion is gone for both teams until the series ends.</p>}
+      <p className="rule scrim-rule">
+        {burned > 0 && <span>A picked champion is gone for both teams until the series ends.</span>}
+        <button type="button" className="quiet" onClick={() => setScrimsOpen(true)}>
+          {scrimText
+            ? `Scrim picks · ${scrimChampions} ${scrimChampions === 1 ? "champion" : "champions"}`
+            : "Add scrim picks"}
+        </button>
+      </p>
       <div className="duel">
         <div className="duel-head">
           <span data-who="us">{short(state.us)} only</span>

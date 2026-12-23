@@ -134,17 +134,26 @@ const OPEN = 1 / 3;
 /** What to take next, whatever the role. */
 export function pickList(t: Table, k: number): PickAdvice[] {
   const { next, advise } = judge(t);
-  return topOf(next.p, 14)
-    .map((champ) =>
-      advise(
-        champ,
-        bestRole((r) => next.role[r] * next.by[r].p[champ]),
-      ),
-    )
-    .filter((a) => next.openRole[a.role] >= OPEN)
-    .filter(known(t))
-    .sort(best)
-    .slice(0, k);
+  const picks = new Map<number, PickAdvice>();
+  const consider = (champ: number, role: Role) => {
+    if (next.openRole[role] < OPEN) return;
+    const pick = advise(champ, role);
+    if (!known(t)(pick)) return;
+    const previous = picks.get(champ);
+    if (!previous || best(pick, previous) < 0) picks.set(champ, pick);
+  };
+
+  for (const champ of topOf(next.p, 14))
+    consider(
+      champ,
+      bestRole((r) => next.role[r] * next.by[r].p[champ]),
+    );
+  for (const role of ROLE_IDS) {
+    if (next.openRole[role] < OPEN) continue;
+    const { scrims } = t.f.habit(t.m.us.pids[role], role);
+    for (let champ = 0; champ < t.f.n; champ++) if (scrims[champ] > 0) consider(champ, role);
+  }
+  return [...picks.values()].sort(best).slice(0, k);
 }
 
 /** The best pick for every role we have not filled yet, out of what that player really plays. */

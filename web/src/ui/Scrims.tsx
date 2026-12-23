@@ -5,19 +5,15 @@ import { useDesk } from "../state";
 const PLACEHOLDER = `2026-10-01, Loki, Vex
 2026-10-01, Blaber, j4, 3
 Vulcan, Bard`;
-const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
-
-function field(problem: Problem, wanted: number): string {
-  const columns = problem.text.split(/[,;\t]/).map((part) => part.trim());
-  return columns[wanted + Number(ISO_DATE.test(columns[0] ?? ""))] ?? "";
+export function futureWarning(count: number): string {
+  return `${count} ${count === 1 ? "line is" : "lines are"} dated after this match and ${count === 1 ? "does" : "do"} not count yet`;
 }
 
 function reason(problem: Problem): string {
   if (problem.why === "columns") return "write player, champion, games";
   if (problem.why === "date") return "write the date as 2026-10-01";
-  if (problem.why === "player") return `no player called "${field(problem, 0)}" in these two teams`;
-  const champion = field(problem, 1);
-  return `no champion called "${champion}"${problem.guess ? `. ${problem.guess}?` : ""}`;
+  if (problem.why === "player") return `no player called "${problem.word ?? ""}" in these two teams`;
+  return `no champion called "${problem.word ?? ""}"${problem.guess ? `. ${problem.guess}?` : ""}`;
 }
 
 /** Local-only paste editor for the champions players have practised. */
@@ -47,14 +43,7 @@ export function ScrimsDialog({
   }, [open, value]);
 
   return (
-    <dialog
-      ref={ref}
-      className="scrims-dialog"
-      onClose={close}
-      onClick={(event) => {
-        if (event.target === ref.current) close();
-      }}
-    >
+    <dialog ref={ref} className="scrims-dialog" aria-labelledby="scrims-heading" onClose={close}>
       <form
         className="scrims-body"
         onSubmit={(event) => {
@@ -63,7 +52,7 @@ export function ScrimsDialog({
           close();
         }}
       >
-        <h2>Scrim picks</h2>
+        <h2 id="scrims-heading">Scrim picks</h2>
         <label className="scrims-label" htmlFor="scrims-text">
           Paste one champion per line
         </label>
@@ -77,11 +66,7 @@ export function ScrimsDialog({
           <p>
             {parsed.picks.length} {parsed.picks.length === 1 ? "line" : "lines"} understood
           </p>
-          {future > 0 && (
-            <p>
-              {future} {future === 1 ? "line is" : "lines are"} dated after this match and do not count yet
-            </p>
-          )}
+          {future > 0 && <p>{futureWarning(future)}</p>}
           {parsed.problems.length > 0 && (
             <ul>
               {parsed.problems.map((problem) => (
