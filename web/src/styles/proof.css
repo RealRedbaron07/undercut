@@ -166,10 +166,6 @@
   align-content: start;
   gap: 2px;
 }
-/* The strongest finding takes two places, which also makes the rows come out even. */
-.beliefs li:first-child {
-  grid-column: span 2;
-}
 .beliefs strong {
   font-size: 1.35rem;
   font-stretch: 84%;
@@ -217,8 +213,5 @@
   .figures,
   .beliefs {
     grid-template-columns: minmax(0, 1fr);
-  }
-  .beliefs li:first-child {
-    grid-column: auto;
   }
 }

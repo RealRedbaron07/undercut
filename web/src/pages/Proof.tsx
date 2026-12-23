@@ -70,7 +70,7 @@ const SAY: Record<string, { say: string; answer: (b: Belief) => string }> = {
   strength: {
     say: "What wins in LCK and LPL wins here",
     answer: (b) =>
-      `${signed(b.sources!.best[0])} pts for the stronger draft going by their games alone, ${signed(b.effect![0])} with every league`,
+      `${signed(b.sources!.best[0])} pts going by their games alone, ${signed(b.effect![0])} with every league`,
   },
   fit: {
     say: "Draft what fits, not what's popular",
@@ -80,6 +80,7 @@ const SAY: Record<string, { say: string; answer: (b: Belief) => string }> = {
     say: "Synergy matters more than meta",
     answer: (b) => `Hide it and exact picks drop ${b.accuracy![0].toFixed(0)}% to ${b.accuracy![1].toFixed(0)}%`,
   },
+  flex: { say: "Flex picks win drafts", answer: (b) => `${signed(b.effect![0])} pts, within luck` },
   latebans: {
     say: "The last two bans are a different game",
     answer: (b) => `Hide the draft and they drop ${b.late![0].toFixed(0)}% to ${b.late![1].toFixed(0)}%`,

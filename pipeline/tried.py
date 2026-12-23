@@ -2,7 +2,7 @@
 
 The first table changes one thing about the pick forecast, learns on the months before and is judged on the months after,
 three times through 2025. 2026 stays out of it, because these are the choices it is there to check. The second table asks
-in how many ways a champion's record can be read (by patch, by role, by region) and which reading says most about who
+in how many ways a champion's record can be read (by patch, by lane, by region) and which reading says most about who
 wins. All of these questions came from Alp; most of the answers surprised one of us.
 
     python pipeline/tried.py     # about ten minutes; prints the tables in docs/METHODOLOGY.md, section 7
@@ -103,13 +103,16 @@ class Readings(Book):
         ours = self.menu[s["league"]].at(day).ravel()
         likeness = lambda v: float(ours @ v / (np.linalg.norm(ours) * np.linalg.norm(v) + 1e-9))
         alike = sum(v.at(day) * likeness(self.menu[name].at(day).ravel()) for name, v in self.league.items())
+        whole, lane = rate(self.strength.at(day)), self.role.at(day)
         return {
-            "All leagues, fading over 150 days (used)": rate(self.strength.at(day)),
+            "All leagues, fading over 150 days (used)": whole,
             "Fading over 30 days": rate(self.month.at(day)),
             "Only the patch being played": rate(self.patch[now]),
             "Each patch back counts half": rate(fading(1)),
             "Four patches back count half": rate(fading(4)),
-            "Each role on its own": rate(self.role.at(day)),
+            "Each lane on its own": rate(lane),
+            "Each lane, leaning on the other lanes where it has few games": (lane[..., 0] + 60 * whole)
+            / (lane[..., 1] + 60),
             "Leagues count by how alike their picks are to ours": rate(alike),
             "LCK, LPL and internationals only, fading over 45 days": rate(self.abroad.at(day)),
         }

@@ -22,7 +22,8 @@ Alp's opinions were written down as questions before anyone looked at the number
 | "The first three bans are made blind. The last two close down counterpicks." | Hide the draft: the first three are as easy to forecast as before (64%), the last two fall from 54% to 45% | Two separate ban models, and late bans that say "With Varus" or "Into Leona" |
 | "Could this rate players?" | Six ratings tried, each on two halves of a player's games. Three agree with themselves, three are luck | Head to head on Scout shows the three. The others are listed as luck |
 | "Counterpicks matter less, but sometimes they are the X factor." | The first half held. The second did not show up in 433 lane matchups | The app answers a pick with what our player really plays, and gives no star for a counter |
-| "Win rates should know which meta they come from." | Eight ways to read a champion's record. By patch, by role or by region, none beat the plain one | Nothing, and the methodology says why |
+| "Win rates should know which meta they come from." | Nine ways to read a champion's record. By patch, by lane or by region, none beat the plain one | Nothing, and the methodology says why |
+| "Some champions go to several lanes, with a win rate of their own in each." | One in four regular champions has a real second lane. But the more a win rate listens to one lane, the worse it forecasts, and flex picks as such don't win more | Lanes decide who can play what. A coach can now say where a flex pick goes |
 | "This is confusing, too much text." | | The first interface was thrown away and rebuilt around portraits, a map and stars |
 | "Why are you making me select? Look it up." | The agent had labelled by hand which champions engage, tank or poke. Several guesses were wrong | Labels now come from Riot's classes and from damage measured in pro games |
 

@@ -88,6 +88,7 @@ Things people say, tested on up to 1,700 games. Every test allows for team stren
 | Draft what fits, not what is popular | **Yes.** Each pick that fits very well goes with +2.6 points (0.8 to 4.4). Popularity: −0.6 (−3.8 to 2.6). Comfort: 0.0 (−3.1 to 3.2) |
 | Synergy matters more than the meta | Yes, for what pros pick (section 4). Both teams do it, though, so having more of it than the other side is no proven edge: +0.8 (−1.3 to 3.0) |
 | You need AP and AD | Everyone does it: 97% of drafts are 35 to 75% physical, so there is nothing to compare |
+| Flex picks win drafts | No sign of it: +0.1 (−2.1 to 2.2). About 15% of all picks go to champions that are played 10% or more in a second lane |
 | Take away their comfort picks | +1.6 (−0.4 to 3.6), so not proven |
 | Save the counterpick for top | No sign of it: −10 gold at 15 minutes (−84 to 64) |
 | Some counters are an X factor | No more than luck would give, across 433 lane matchups (p = 0.74) |
@@ -109,20 +110,21 @@ Each changed one thing, learned on the months before and was judged on the month
 | Count every pick in full, also one player's fifth Azir in a row | −0.0052 ± 0.0011 | No |
 | Learn only from drafts in North America and Europe | −0.0100 ± 0.0028 | No, more leagues teach it better |
 
-**Do win rates need to know the meta?** We read each champion's record in eight ways and asked which one says most about who wins.
+**Do win rates need to know the patch, the league or the lane?** We read each champion's record in nine ways and asked which one says most about who wins.
 
 | How the record is read | Points for a clearly stronger draft | t |
 | --- | --- | --- |
 | All leagues, fading over 150 days (used) | +6.6 (4.4 to 8.8) | 4.9 |
 | Leagues count by how alike their picks are to ours | +6.5 (4.3 to 8.6) | 4.8 |
 | Four patches back count half | +6.2 (4.0 to 8.4) | 4.6 |
+| Each lane, leaning on the other lanes where it has few games | +5.9 (3.7 to 8.1) | 4.4 |
 | Fading over 30 days | +5.7 (3.5 to 7.9) | 4.3 |
 | Each patch back counts half | +5.4 (3.2 to 7.6) | 4.1 |
 | LCK, LPL and internationals only | +5.0 (2.8 to 7.2) | 3.8 |
-| Each role on its own | +4.9 (2.7 to 7.1) | 3.7 |
+| Each lane on its own | +4.9 (2.7 to 7.1) | 3.7 |
 | Only the patch being played | +3.0 (0.8 to 5.2) | 2.3 |
 
-A patch does change what is strong, but one patch is too few games to see it. The long memory wins.
+A patch does change what is strong, but one patch is too few games to see it. The long memory wins. The same goes for lanes. Shen top and Shen support may well be worth different things, but the more a record listens to one lane, the worse it forecasts. So lanes decide who can play a champion, how popular it is there and what it goes with, and its strength is one number.
 
 **Solo queue is not in.** We found no source with patch-by-patch history that allows this use. The closest thing we have are 12,570 games from regional leagues, and those are in.
 

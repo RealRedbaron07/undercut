@@ -141,6 +141,8 @@ def tables(ss, profile, n):
             continue
         sn, won = F.Snapshot(book, s), Counter()
         source = {k: book.strength_from(k, sn.day) for k in KINDS}
+        # How open it is where a champion will be played: 0 if everybody plays it in one lane, 0.5 if in two alike.
+        flex = 1 - sn.fill_share.max(0)
         for g in s["games"]:
             blue, red = g["blue"], g["red"]
             f = {}
@@ -150,6 +152,7 @@ def tables(ss, profile, n):
                     synergy=np.mean([sn.drafted_with(r, c[q], q)[c[r]] for r in range(5) for q in range(r)]),
                     contested=sn.contested[c].sum(),
                     strength=sn.strength[c].sum(),
+                    flex=flex[c].sum(),
                     **{k: v[c].sum() for k, v in source.items()},
                 )
             ahead = won[blue] - won[red]
@@ -342,6 +345,16 @@ def main():
         last=last_pick_rule(ss, profile),
         unit="of drafts are 35-75% physical",
         text=f"Pros treat this as law, so there is nothing to win or lose from it: only {lop} of {len(share):,} drafts {'was' if lop == 1 else 'were'} truly one-sided. Undercut uses it to forecast the next pick and warns you if your draft leaves the normal range.",
+    )
+
+    say(
+        id="flex",
+        claim="Flex picks win drafts",
+        verdict="nothing",
+        n=f"{len(m):,} games",
+        effect=effect(m, "flex"),
+        unit="win-rate points for a clearly more flexible draft",
+        text="Champions that can go to several lanes keep the other side guessing, but drafts with more of them do not win more. Undercut never decides too early where a flex pick goes, and lets the coach say it.",
     )
 
     say(

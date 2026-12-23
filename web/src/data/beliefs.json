@@ -135,6 +135,19 @@
    "text": "Pros treat this as law, so there is nothing to win or lose from it: only 1 of 3,256 drafts was truly one-sided. Undercut uses it to forecast the next pick and warns you if your draft leaves the normal range."
   },
   {
+   "id": "flex",
+   "claim": "Flex picks win drafts",
+   "verdict": "nothing",
+   "n": "1,628 games",
+   "effect": [
+    0.1,
+    -2.1,
+    2.2
+   ],
+   "unit": "win-rate points for a clearly more flexible draft",
+   "text": "Champions that can go to several lanes keep the other side guessing, but drafts with more of them do not win more. Undercut never decides too early where a flex pick goes, and lets the coach say it."
+  },
+  {
    "id": "contested",
    "claim": "Get more of the contested meta champions",
    "verdict": "nothing",
