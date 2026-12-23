@@ -34,6 +34,10 @@ def table() -> pd.DataFrame:
     return t
 
 
+def everyone() -> list[str]:
+    return list(table().index)
+
+
 def physical_share(name: str) -> float:
     """How much of a champion's physical and magic damage is physical."""
     return float(table().phys.get(name, 0.5))

@@ -1,118 +1,200 @@
 {
  "beliefs": [
   {
+   "id": "strength",
+   "claim": "What wins in LCK and LPL wins here",
+   "verdict": "holds",
+   "n": "1,628 games here, 20,785 everywhere",
+   "effect": [
+    6.6,
+    4.4,
+    8.8
+   ],
+   "star": [
+    4.0,
+    2.5,
+    5.5
+   ],
+   "sources": {
+    "best": [
+     5.0,
+     2.8,
+     7.2
+    ],
+    "others": [
+     1.8,
+     -0.3,
+     4.0
+    ],
+    "regional": [
+     6.2,
+     4.0,
+     8.4
+    ]
+   },
+   "read": {
+    "best": 3183,
+    "others": 5032,
+    "regional": 12570
+   },
+   "unit": "win-rate points for a clearly stronger set of champions",
+   "text": "The best draft signal in the data: champions that keep winning more than their teams' strength promises. LCK, LPL and the internationals teach the most per game, and other first divisions almost nothing. It is their results that count, not their popularity: giving their picks extra weight made the forecasts worse."
+  },
+  {
    "id": "fit",
    "claim": "Pick what fits the draft, not what is popular",
    "verdict": "holds",
-   "n": "1,581 games",
+   "n": "1,601 games",
    "effect": [
-    3.2,
-    1.0,
-    5.4
-   ],
-   "fits": [
-    2.0,
-    0.3,
-    3.7
-   ],
-   "per_unit": [
-    2.3,
-    1.1,
-    3.6
+    2.6,
+    0.8,
+    4.4
    ],
    "voices": {
     "fit": [
-     4.2,
      2.0,
-     6.4
+     -0.2,
+     4.2
+    ],
+    "strong": [
+     6.3,
+     4.1,
+     8.5
     ],
     "meta": [
-     0.6,
-     -2.6,
-     3.8
+     -0.6,
+     -3.8,
+     2.6
     ],
     "habit": [
-     -0.3,
-     -3.4,
-     2.8
+     0.0,
+     -3.1,
+     3.2
     ]
    },
+   "per_unit": {
+    "fit": 0.75,
+    "strong": 68.95
+   },
+   "share": {
+    "star_fit": 30,
+    "star_strong": 28
+   },
    "unit": "win-rate points per pick that fits very well",
-   "text": "Of the three voices behind a pick, only the draft on the board is linked to winning. Popularity and the player's own habits are not. That is why two of the three stars in the app are for fit."
+   "text": "Of the four voices behind a pick, how strong the champion is and how well it fits the draft are linked to winning. How popular it is and how much the player likes it are not. That is why the stars ask for strength and fit."
   },
   {
    "id": "synergy",
-   "claim": "Champions that go together beat champions that are just strong",
+   "claim": "Synergy matters more than the meta",
    "verdict": "holds",
-   "n": "1,581 games",
-   "effect": [
-    2.6,
-    0.4,
-    4.8
+   "n": "4,430 picks of 2026",
+   "accuracy": [
+    43.8,
+    38.1,
+    42.4
    ],
-   "unit": "win-rate points for a clearly better-fitting draft",
-   "text": "The best draft signal in the data. Pairs that pros keep drafting together win more than the teams' strength explains, so synergy moves Undercut's win odds."
+   "winning": [
+    0.8,
+    -1.3,
+    3.0
+   ],
+   "unit": "of exact picks forecast: with everything, without synergy, without popularity",
+   "text": "It is what pros draft by. Hide who a champion goes with and the forecast loses far more than when you hide how popular it is. Both teams do it, though, so having more synergy than the other side is not an edge by itself."
+  },
+  {
+   "id": "latebans",
+   "claim": "The last two bans are a different game",
+   "verdict": "holds",
+   "n": "2026 bans",
+   "early": [
+    64.3,
+    64.2
+   ],
+   "late": [
+    54.3,
+    45.3
+   ],
+   "unit": "of bans in the forecast's top five: with the draft in view, and without",
+   "text": "The first three bans answer the last game, the meta and the players: hiding the draft changes nothing. The last two are read off the board, down to who the other side would pick next and into whom. So Undercut never reads a late ban as a sign that a champion is strong."
   },
   {
    "id": "balance",
    "claim": "Keep AP and AD damage balanced",
    "verdict": "rule",
-   "n": "3,162 drafts",
+   "n": "3,256 drafts",
    "share": [
     97,
     1
    ],
    "last": [
     95,
-    57,
-    292
+    56,
+    288
    ],
    "unit": "of drafts are 35-75% physical",
-   "text": "Pros treat this as law, so there is nothing to win or lose from it: only 1 of 3,162 drafts was truly one-sided. Undercut uses it to forecast the next pick and warns you if your draft leaves the normal range."
+   "text": "Pros treat this as law, so there is nothing to win or lose from it: only 1 of 3,256 drafts was truly one-sided. Undercut uses it to forecast the next pick and warns you if your draft leaves the normal range."
   },
   {
    "id": "contested",
    "claim": "Get more of the contested meta champions",
    "verdict": "nothing",
-   "n": "1,581 games",
+   "n": "1,628 games",
    "effect": [
-    0.0,
-    -2.2,
-    2.2
+    -0.5,
+    -2.7,
+    1.7
    ],
    "unit": "win-rate points for a clearly more contested draft",
    "text": "Pick and ban rate tells you what teams want, not what wins."
   },
   {
+   "id": "comfort",
+   "claim": "Push players off their comfort picks and they lose",
+   "verdict": "nothing",
+   "n": "864 games, 6,021 lanes",
+   "effect": [
+    1.6,
+    -0.4,
+    3.6
+   ],
+   "gold": [
+    1,
+    -24,
+    25
+   ],
+   "unit": "win-rate points per extra comfort pick",
+   "text": "Lane gold is dead even between champions a player has shown three or more times and ones they have barely shown, and any effect on winning is too small to separate from luck. Ban what is likely, not what is familiar."
+  },
+  {
    "id": "counterpick",
    "claim": "Save the counterpick for top",
    "verdict": "nothing",
-   "n": "1,733 games per role",
+   "n": "1,700 games per role",
    "by_role": {
     "top": [
-     -5,
-     -79,
-     69
+     -10,
+     -84,
+     64
     ],
     "jungle": [
      50,
      -6,
-     105
+     107
     ],
     "mid": [
-     -14,
-     -77,
-     50
+     -9,
+     -74,
+     55
     ],
     "bot": [
-     43,
-     -32,
-     118
+     35,
+     -42,
+     111
     ],
     "support": [
-     12,
-     -21,
-     44
+     9,
+     -24,
+     42
     ]
    },
    "unit": "gold at 15:00 for picking second in the lane",
@@ -127,55 +209,6 @@
    "sd_gold": 0,
    "unit": "gold at 15:00",
    "text": "After accounting for the players and champions, lane matchups differ by no more than luck would produce. One may still decide a game; the data cannot tell you which one beforehand."
-  },
-  {
-   "id": "comfort",
-   "claim": "Push players off their comfort picks and they lose",
-   "verdict": "nothing",
-   "n": "864 games, 6,021 lanes",
-   "effect": [
-    1.3,
-    -0.7,
-    3.3
-   ],
-   "gold": [
-    1,
-    -24,
-    25
-   ],
-   "unit": "win-rate points per extra comfort pick",
-   "text": "Lane gold is dead even between champions a player has shown three or more times and ones they have barely shown, and any effect on winning is too small to separate from luck. Ban what is likely, not what is familiar."
-  },
-  {
-   "id": "lead",
-   "claim": "Save something for Game 5",
-   "verdict": "rarely",
-   "n": "505 games in best-of-fives",
-   "effect": [
-    9.9,
-    6.1,
-    13.5
-   ],
-   "three": [
-    0.1,
-    -4.9,
-    5.0
-   ],
-   "unit": "win-rate points per game of lead",
-   "text": "Most best-of-fives end first: the team in front wins the next game about 10 points more often than the ratings explain. Best-of-threes show no such pull. Undercut counts a later game only by the chance it is played."
-  },
-  {
-   "id": "form",
-   "claim": "Champions that have been winning lately keep winning",
-   "verdict": "small",
-   "n": "1,581 games",
-   "effect": [
-    2.3,
-    0.1,
-    4.5
-   ],
-   "unit": "win-rate points for a clearly hotter draft",
-   "text": "Small and close to the noise line, but it points the right way, so it gets a small say in the odds."
   },
   {
    "id": "duos",
@@ -203,39 +236,55 @@
    "text": "The only lane pair with a sign of a real effect. Jungle-mid and top-jungle pairs show none."
   },
   {
+   "id": "lead",
+   "claim": "Save something for Game 5",
+   "verdict": "rarely",
+   "n": "505 games in best-of-fives",
+   "effect": [
+    9.9,
+    6.1,
+    13.5
+   ],
+   "three": [
+    -0.9,
+    -5.7,
+    3.9
+   ],
+   "unit": "win-rate points per game of lead",
+   "text": "Most best-of-fives end first: the team in front wins the next game about 10 points more often than the ratings explain. Best-of-threes show no such pull. Undercut counts a later game only by the chance it is played."
+  },
+  {
    "id": "firstpick",
    "claim": "First pick is worth giving up blue side",
    "verdict": "unclear",
-   "n": "452 games in 2026",
+   "n": "443 games in 2026",
    "effect": [
-    -0.6,
-    -4.7,
-    3.5
+    -0.9,
+    -5.1,
+    3.2
    ],
    "side": [
-    4.4,
-    0.3,
-    8.4
+    3.9,
+    -0.2,
+    7.9
    ],
    "unit": "win-rate points",
    "text": "Since 2026 teams choose one or the other. First pick alone shows no advantage and blue side leans ahead, but there are too few games to call it."
   }
  ],
  "win": {
-  "blue": 0.1478,
-  "elo": 0.5711,
-  "lead": 0.3634,
-  "synergy": 1.0039,
-  "form": 0.6127,
-  "typical_swing": 2.3,
-  "p90_swing": 5.5,
+  "blue": 0.1413,
+  "elo": 0.5692,
+  "lead": 0.3758,
+  "strength": 2.8099,
+  "typical_swing": 4.5,
+  "p90_swing": 10.4,
   "holdout_logloss": {
-   "team strength and side": 0.6693,
-   "+ series score": 0.6592,
-   "+ contested meta picks": 0.6602,
-   "+ recent form": 0.659,
-   "+ synergy": 0.6568,
-   "+ synergy and form": 0.657
+   "team strength and side": 0.6695,
+   "+ series score": 0.6594,
+   "+ contested meta picks": 0.6593,
+   "+ synergy": 0.6595,
+   "+ champion strength": 0.6503
   },
   "holdout_games": 452
  }

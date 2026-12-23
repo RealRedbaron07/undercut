@@ -30,9 +30,6 @@
   box-shadow: inset 0 0 0 1px var(--edge);
   padding: 16px;
 }
-.chart.square {
-  max-width: 420px;
-}
 .chart svg {
   display: block;
   width: 100%;
@@ -64,6 +61,13 @@
 .chart [data-tone="b"],
 .tip [data-tone="b"] {
   --t: var(--both);
+}
+.chart [data-tone="c"],
+.tip [data-tone="c"] {
+  --t: var(--ink);
+}
+.tip [data-tone="c"] {
+  --t: var(--soft);
 }
 .chart polyline {
   fill: none;
@@ -109,9 +113,48 @@
   vertical-align: middle;
   background: var(--t);
 }
+.hidden-one {
+  display: grid;
+  gap: 18px;
+}
+.hidden-one h3 {
+  margin-bottom: 8px;
+}
+.hidden-one ul {
+  display: grid;
+  gap: 9px;
+}
+.hidden-one li {
+  display: grid;
+  grid-template-columns: 9.5em 1fr 3em;
+  align-items: center;
+  gap: 12px;
+}
+.hidden-one li > span:first-child {
+  color: var(--soft);
+}
+.hidden-one [data-whole] > span:first-child {
+  color: var(--ink);
+}
+.hidden-one b {
+  font-size: 1.2rem;
+  font-stretch: 84%;
+}
+.bar {
+  position: relative;
+  height: 14px;
+}
+.bar i {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: var(--us);
+}
+.bar .lost {
+  background: var(--us-soft);
+}
 .beliefs {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+  grid-template-columns: repeat(4, 1fr);
   gap: 10px;
   margin-top: 12px;
 }
@@ -120,7 +163,12 @@
   box-shadow: inset 0 0 0 1px var(--edge);
   padding: 14px 16px;
   display: grid;
+  align-content: start;
   gap: 2px;
+}
+/* The strongest finding takes two places, which also makes the rows come out even. */
+.beliefs li:first-child {
+  grid-column: span 2;
 }
 .beliefs strong {
   font-size: 1.35rem;
@@ -153,9 +201,24 @@
   .two {
     grid-template-columns: minmax(0, 1fr);
   }
+  .beliefs {
+    grid-template-columns: repeat(2, 1fr);
+  }
 }
 @media (max-width: 700px) {
-  .figures {
-    grid-template-columns: 1fr;
+  /* The drawing shrinks with the screen, so its text has to grow to stay readable. */
+  .chart text,
+  .chart .end {
+    font-size: 18px;
+  }
+  .chart .end .big {
+    font-size: 25px;
+  }
+  .figures,
+  .beliefs {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .beliefs li:first-child {
+    grid-column: auto;
   }
 }

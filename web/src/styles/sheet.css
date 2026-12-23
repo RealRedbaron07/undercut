@@ -58,8 +58,19 @@
   font-size: 0.86rem;
   color: #444;
 }
+.face .why {
+  display: block;
+  margin-top: 2px;
+  color: #000;
+  font-weight: 650;
+}
 .face strong {
   font-size: calc(var(--s) * 0.5);
+}
+.faces.bans {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 8px 4px;
 }
 .paper-roles .faces {
   gap: 8px 6px;
@@ -121,6 +132,9 @@
   }
   .paper-answers {
     grid-template-columns: 1fr;
+  }
+  .faces.bans {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
   .face,
   .paper-roles .face {

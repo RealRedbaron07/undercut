@@ -1,6 +1,8 @@
 /** What to do with the forecast: who to ban, what to take, and how to answer. */
-import { type Rating, rate } from "./explain";
-import { type Forecaster, ifLeftOpen, likelyLaner, type Moment, type Team, topOf } from "./forecast";
+import beliefs from "../data/beliefs.json";
+import { isLate } from "./book";
+import { type Rating, rate, tags } from "./explain";
+import { type Forecaster, ifLeftOpen, likelyLaner, type Live, type Moment, type Team, topOf } from "./forecast";
 import { ROLE_IDS, type Role, type Series } from "./log";
 import { type LaneRecord, laneRecord } from "./scout";
 import { type Ahead, type DraftGame, laterWant } from "./series";
@@ -20,11 +22,16 @@ export interface BanAdvice {
   wins: number;
   /** We might want it ourselves: a pick removes it for the whole series, a ban for one game. */
   weWant: number;
+  /** Why they would take it. With picks on the board that is mostly what it does to our draft. */
+  why: string[];
 }
 
-/** Seen often enough to put on a coach's sheet: a handful of recent stage games in the role, or this player has done it before. */
+/** Picked less often than once in 200 times, a champion is an oddity in that role. */
+const COMMON = 1 / 200;
+
+/** Worth putting on a coach's sheet: pros play it in the role, or this player has done it before. */
 export function proven(f: Forecaster, pid: string, r: Role, champ: number): boolean {
-  return f.book.fill[r][champ] >= 3 || f.habit(pid, r).played[champ] >= 2;
+  return f.roleShare[r][champ] >= COMMON || f.habit(pid, r).played[champ] >= 2;
 }
 
 /** With fewer stage games than this we cannot say what a player has left. */
@@ -58,15 +65,16 @@ export function poolOf(f: Forecaster, team: Team, r: Role): PlayerPool {
 export function banList(f: Forecaster, m: Moment, ours: Moment, k: number): BanAdvice[] {
   const wish = f.wish(m),
     want = f.wish(ours);
-  const enemy = f.roles(m.theirs, m.them),
-    mine = f.roles(m.ours, m.us);
-  const openRole = ROLE_IDS.map((r) => 1 - mine.reduce((s, row) => s + row[r], 0));
-  const by = ROLE_IDS.map((r) => (openRole[r] > 0.02 ? f.eventually(m, r, enemy) : null));
+  const openRole = f.empty(m.ours, m.us);
+  const by = ROLE_IDS.map((r) => (openRole[r] > 0.02 ? f.eventually(m, r) : null));
   const roleOf = (champ: number) => bestRole((r) => (by[r]?.[champ] ?? 0) * openRole[r]);
   const sound = topOf(wish, k + 10).filter((c) => proven(f, m.us.pids[roleOf(c)], roleOf(c), c));
+  const reasons = new Map<Role, Live>();
   return sound.slice(0, k).map((champ) => {
     const role = roleOf(champ);
     const h = f.habit(m.us.pids[role], role);
+    let live = reasons.get(role);
+    if (!live) reasons.set(role, (live = f.live(m, role)));
     const rest = by[role]!.map((v, c) => (c === champ ? 0 : v));
     return {
       champ,
@@ -76,6 +84,7 @@ export function banList(f: Forecaster, m: Moment, ours: Moment, k: number): BanA
       games: h.played[champ],
       wins: h.wins[champ],
       weWant: ifLeftOpen(want[champ]),
+      why: tags(f, m, role, champ, live.clues, live.p, isLate(m.slot) === 1),
     };
   });
 }
@@ -136,24 +145,41 @@ export function pickList(t: Table, k: number): PickAdvice[] {
 /** The best pick for every role we have not filled yet, out of what that player really plays. */
 export function bestPerRole(t: Table): PickAdvice[] {
   const { next, advise } = judge(t);
-  return ROLE_IDS.filter((r) => next.openRole[r] > 0.5).flatMap((r) => {
-    const { champs } = poolOf(t.f, t.m.us, r);
-    return topOf(next.by[r].p, 14)
-      .filter((champ) => champs.has(champ))
-      .map((champ) => advise(champ, r))
-      .filter(known(t))
-      .sort(best)
-      .slice(0, 1);
-  });
+  return lineup(
+    ROLE_IDS.filter((r) => next.openRole[r] > 0.5).map((r) => {
+      const { champs } = poolOf(t.f, t.m.us, r);
+      return topOf(next.by[r].p, 14)
+        .filter((champ) => champs.has(champ))
+        .map((champ) => advise(champ, r))
+        .filter(known(t))
+        .sort(best)
+        .slice(0, 5);
+    }),
+  );
 }
 
+/** One from each list, never the same champion twice. Two players may want a flex pick: the best line-up decides who gets it. */
+export function lineup(lists: PickAdvice[][], taken: PickAdvice[] = []): PickAdvice[] {
+  if (!lists.length) return taken;
+  const [first, ...rest] = lists;
+  const free = first.filter((a) => taken.every((b) => b.champ !== a.champ));
+  if (!free.length) return lineup(rest, taken);
+  return free.map((a) => lineup(rest, [...taken, a])).reduce((a, b) => (total(b) > total(a) ? b : a));
+}
+
+/** Win-rate points per unit of fit and of strength, measured in pipeline/beliefs.py. */
+const points = beliefs.beliefs.find((b) => b.id === "fit")!.per_unit!;
+
 /**
- * Stars first. Between equal stars: fit, at the win-rate points it is really linked to (2.3 per unit, measured in
- * pipeline/beliefs.py), then two judgements: denying them the champion for the rest of a Fearless series, and how
- * natural it is for our player. With fewer games left `series` shrinks, so late in a series the advice stops hoarding.
+ * Stars first. Between equal stars: fit and strength, at the win-rate points they are really linked to, then two
+ * judgements: denying them the champion for the rest of a Fearless series, and how natural it is for our player. With
+ * fewer games left `series` shrinks, so late in a series the advice stops hoarding.
  */
 const best = (a: PickAdvice, b: PickAdvice) => b.stars - a.stars || worth(b) - worth(a);
-const worth = (a: PickAdvice) => 2.3 * a.fit + 3 * a.series + 2 * Math.log(a.ours + 0.02);
+const worth = (a: PickAdvice) =>
+  points.fit * a.fit + points.strong * a.strong + 3 * a.series + 2 * Math.log(a.ours + 0.02);
+/** A whole line-up by the same rule: no amount of worth makes up for a star. */
+const total = (picks: PickAdvice[]) => picks.reduce((s, a) => s + 1000 * a.stars + worth(a), 0);
 
 export interface Answer {
   champ: number;
@@ -162,7 +188,7 @@ export interface Answer {
   record: LaneRecord;
 }
 
-/** Answers our player really has, ranked by how often pros use them into this champion and how much that player uses them. */
+/** Answers out of what our player really brings, ranked by how often pros draft them into this champion and how much he uses them. */
 export function answers(
   f: Forecaster,
   history: Series[],
@@ -173,11 +199,10 @@ export function answers(
   k: number,
 ): Answer[] {
   const pool = f.pool(us.pids[r], r, open),
-    legal = f.legal(us.pids[r], r, open);
+    { champs } = poolOf(f, us, r),
+    into = f.draftedInto(r, enemy, r);
   const s = pool.map((v, c) =>
-    legal[c] && c !== enemy && v > 0.004 && proven(f, us.pids[r], r, c)
-      ? Math.exp(Math.log(v) * 0.7 + 1.2 * f.laneAnswer(r, c, enemy))
-      : 0,
+    champs.has(c) && c !== enemy && v > 0 ? Math.exp(Math.log(v) * 0.7 + 1.2 * into[c]) : 0,
   );
   const { played } = f.habit(us.pids[r], r);
   return topOf(s, k).map((champ) => ({ champ, games: played[champ], record: laneRecord(history, r, champ, enemy) }));

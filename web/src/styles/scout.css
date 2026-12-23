@@ -231,6 +231,14 @@
   font-size: 13px;
   font-weight: 750;
 }
+.ban-habits > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px 28px;
+}
+.ban-habits h3 {
+  margin-bottom: 8px;
+}
 .ban-habits ul {
   display: flex;
   flex-wrap: wrap;
@@ -249,9 +257,130 @@
   font-weight: 450;
 }
 
+/* ---- both line-ups, role by role ---- */
+.heads {
+  margin-top: 10px;
+}
+.heads h2 small {
+  font-family: var(--body, inherit);
+  color: var(--soft);
+  font-size: 0.72em;
+  margin-left: 8px;
+}
+.heads-table {
+  margin-top: 12px;
+  background: var(--panel);
+  box-shadow: inset 0 0 0 1px var(--edge);
+  padding: 6px 20px;
+}
+.heads-table [role="row"] {
+  display: grid;
+  grid-template-columns: 9.5em repeat(3, minmax(0, 1fr)) 9.5em;
+  align-items: center;
+  gap: 26px;
+  padding: 9px 0;
+}
+.heads-table [role="row"] + [role="row"] {
+  border-top: 1px solid var(--raise);
+}
+.heads-top span {
+  text-align: center;
+  color: var(--soft);
+}
+.heads-table [role="rowheader"],
+.heads-top b {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--who);
+  font-size: 1.1rem;
+  font-stretch: 84%;
+}
+.heads-table [role="row"] > b:first-child {
+  justify-content: end;
+}
+.tug {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+}
+.tug-side {
+  display: grid;
+  gap: 4px;
+}
+.tug-text {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+}
+.tug-text b {
+  font-size: 1.15rem;
+  font-stretch: 84%;
+}
+.tug-text small {
+  color: var(--soft);
+}
+.tug-side[data-first] small {
+  color: var(--star);
+  font-weight: 700;
+}
+.tug-side > i {
+  display: flex;
+  height: 7px;
+  background: var(--raise);
+}
+.tug-side > i > i {
+  background: var(--who);
+}
+.tug-side[data-who="us"] .tug-text {
+  flex-direction: row-reverse;
+  padding-right: 9px;
+}
+.tug-side[data-who="them"] .tug-text {
+  padding-left: 9px;
+}
+.tug-side[data-who="us"] > i {
+  justify-content: end;
+}
+
 @media (max-width: 1120px) {
   .scout {
     grid-template-columns: minmax(0, 1fr);
+  }
+}
+/* No room for three columns: names on top, then one measure under the other, each with its title in the middle. */
+@media (max-width: 860px) {
+  .heads-table {
+    padding-inline: 12px;
+  }
+  .heads-top > span {
+    display: none;
+  }
+  .heads-table [role="row"] {
+    grid-template-columns: 1fr 1fr;
+    gap: 6px 12px;
+  }
+  .heads-table [role="row"] > b {
+    grid-row: 1;
+  }
+  .heads-table [role="row"] > b:first-child {
+    justify-content: start;
+    flex-direction: row-reverse;
+    justify-self: start;
+  }
+  .heads-table [role="row"] > b:last-child {
+    flex-direction: row-reverse;
+    justify-self: end;
+  }
+  .tug {
+    grid-column: 1 / -1;
+  }
+  .tug::before {
+    content: attr(data-title);
+    grid-column: 1 / -1;
+    text-align: center;
+    color: var(--soft);
+    font-size: 0.85rem;
   }
 }
 @media (max-width: 700px) {

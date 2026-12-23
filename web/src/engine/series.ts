@@ -1,7 +1,7 @@
 /** A Fearless series: who is playing, which champions are burned, and what the rest of the series looks like. */
 import model from "../data/model.json";
 import { type Forecaster, type Moment, preWeights, type Team } from "./forecast";
-import { type Game, ROLE_IDS, type Role } from "./log";
+import { type Action, type Game, ROLE_IDS, type Role } from "./log";
 
 export type Who = "us" | "them";
 
@@ -96,14 +96,13 @@ export function fromArchive(g: Game, usId: string): DraftGame {
   const weFirst = weBlue === g.blueFirst;
   const steps: (number | null)[] = [];
   const queue = g.actions.slice();
-  // A handful of archived drafts have a missed ban; keep the fixed 20-step order by leaving a gap.
+  // A handful of archived drafts have a missed ban; keep the fixed 20-step order by leaving a gap. Where the feed lists
+  // the picks by seat there is no order to keep, so each team simply gets its own five.
   for (const s of STEPS) {
-    const a = queue[0];
     const wantBlue = s.first === g.blueFirst;
-    if (a && a.pick === s.pick && a.blue === wantBlue) {
-      steps.push(a.champ);
-      queue.shift();
-    } else steps.push(null);
+    const fits = (a?: Action) => a !== undefined && a.pick === s.pick && a.blue === wantBlue;
+    const i = g.drafted ? (fits(queue[0]) ? 0 : -1) : queue.findIndex(fits);
+    steps.push(i < 0 ? null : queue.splice(i, 1)[0].champ);
   }
   return {
     no: g.no,
@@ -143,11 +142,7 @@ export function underway(f: Forecaster, g: DraftGame, us: Team, them: Team): Und
   g.steps.forEach((c, i) => {
     if (c !== null) (STEPS[i].pick ? picked : banned)[c] = 1;
   });
-  const empty = (who: Who, team: Team) => {
-    const roles = f.roles(picksOf(g, who), team);
-    return ROLE_IDS.map((r) => Math.min(1, Math.max(0, 1 - roles.reduce((s, row) => s + row[r], 0))));
-  };
-  return { picked, banned, empty: { us: empty("us", us), them: empty("them", them) } };
+  return { picked, banned, empty: { us: f.empty(picksOf(g, "us"), us), them: f.empty(picksOf(g, "them"), them) } };
 }
 
 const logit = (p: number) => {
@@ -208,10 +203,9 @@ export function lookAhead(
       };
       const own = total(habit.own),
         meta = total(f.meta[r]),
-        league = total(f.league[r]),
+        home = total(f.home[r]),
         alike = total(habit.alike),
-        hot = total(f.metaFast[r]),
-        hotLeague = total(f.leagueFast[r]);
+        hot = total(f.metaFast[r]);
       const q = new Float64Array(n);
       let top = -Infinity;
       for (let c = 0; c < n; c++) {
@@ -220,14 +214,14 @@ export function lookAhead(
           seen *
           ((mix.own * habit.own[c]) / own +
             (mix.meta * f.meta[r][c]) / meta +
-            (mix.league * f.league[r][c]) / league +
+            (mix.home * f.home[r][c]) / home +
             (mix.alike * habit.alike[c]) / alike);
         q[c] =
           w.pool * Math.log(pool + 0.002) +
           w.hot * Math.log((seen * f.metaFast[r][c]) / hot + 0.002) +
-          w.hot_league * Math.log((seen * f.leagueFast[r][c]) / hotLeague + 0.002) +
-          w.contested * Math.log(f.presence[c] + 0.02) +
-          (habit.played[c] === 0 ? w.never : 0);
+          w.contested * Math.log(f.contested[c] + 0.02) +
+          w.winning * habit.winning[c] +
+          w.abroad * f.abroad[c];
         if (q[c] > top) top = q[c];
       }
       const weight = live ? live.empty[who][r] : 1;

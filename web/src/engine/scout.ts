@@ -70,8 +70,14 @@ const gold = (v: number) => `${v < 0 ? "−" : "+"}${Math.round(Math.abs(v) / 10
 const mean = (v: number[]) => v.reduce((a, b) => a + b, 0) / (v.length || 1);
 const teamsOf = (g: Game) => [g.blue, g.red];
 
-/** Pick order of one team in a game. */
+/** A team's first bans of a draft come before any pick, the rest against the draft on the board. */
+export const OPENING_BANS = 3;
+export const bansOf = (g: Game, team: string): number[] =>
+  g.actions.filter((a) => !a.pick && (a.blue ? g.blue : g.red) === team).map((a) => a.champ);
+
+/** Pick order of one team in a game; nothing where the feed only lists the seats. */
 function picks(g: Game, team: string): { slot: number; champ: number; role: Role }[] {
+  if (!g.drafted) return [];
   const side = sideOf(g, team);
   let slot = 0;
   const out: { slot: number; champ: number; role: Role }[] = [];
@@ -142,48 +148,54 @@ export function habits(f: Forecaster, history: Series[], team: string, us: strin
     seat = (r: Role) => latest.seats[sideOf(latest, team)][r].pid;
   const who = (r: Role) => (log.players.get(seat(r)) ?? nameOf[r]).trim();
   const champ = (c: number) => log.champs[c].name;
-  const bansBy = (g: Game, id: string) =>
-    g.actions.filter((a) => !a.pick && (a.blue ? g.blue : g.red) === id).map((a) => a.champ);
   const questions: Question[] = [];
 
-  // --- bans: which role are they aimed at?
-  const aimed = (g: Game, id: string, r: Role) => bansBy(g, id).reduce((s, c) => s + f.fillShare[r][c], 0);
-  for (const r of ROLE_IDS) {
-    const all = league.flatMap(({ game }) => teamsOf(game).map((id) => [aimed(game, id, r), bansBy(game, id).length]));
-    const base = all.reduce((s, v) => s + v[0], 0) / (all.reduce((s, v) => s + v[1], 0) || 1);
-    questions.push({
-      id: `aim-${r}`,
-      family: "aim",
-      unit: "bans",
-      scale: "share",
-      minimum: 30,
-      baseValue: base,
-      base: `league ${pct(base)}`,
-      text: (x) => `Aim ${pct(x.value)} of their bans at ${plural[r]}`,
-      short: (x) => (x.value > base ? `Ban out ${plural[r]}` : `Rarely ban ${plural[r]}`),
-      read: (list) => {
-        const rows = list.map((x) => ({
-          id: x.series.id,
-          hit: aimed(x.game, team, r),
-          of: bansBy(x.game, team).length,
-        }));
-        const of = rows.reduce((s, x) => s + x.of, 0);
-        return {
-          value: rows.reduce((s, x) => s + x.hit, 0) / (of || 1),
-          n: of,
-          luck: () => luckOfAverage(perSeries(rows), base),
-          proof: list
-            .map((x) => ({
-              ...x,
-              note: bansBy(x.game, team)
-                .filter((c) => f.fillShare[r][c] > 0.5)
-                .map(champ)
-                .join(", "),
-            }))
-            .filter((x) => x.note),
-        };
-      },
-    });
+  // --- bans: which role do they open on, and which one do they close with the last two?
+  for (const when of ["open", "close"] as const) {
+    const bansIn = (g: Game, id: string) =>
+      when === "open" ? bansOf(g, id).slice(0, OPENING_BANS) : bansOf(g, id).slice(OPENING_BANS);
+    for (const r of ROLE_IDS) {
+      const aimed = (g: Game, id: string) => bansIn(g, id).reduce((s, c) => s + f.fillShare[r][c], 0);
+      const all = league.flatMap(({ game }) => teamsOf(game).map((id) => [aimed(game, id), bansIn(game, id).length]));
+      const base = all.reduce((s, v) => s + v[0], 0) / (all.reduce((s, v) => s + v[1], 0) || 1);
+      const those = when === "open" ? "first three bans" : "last two bans";
+      questions.push({
+        id: `${when}-${r}`,
+        family: when,
+        unit: "bans",
+        scale: "share",
+        minimum: 30,
+        baseValue: base,
+        base: `${those}, league ${pct(base)}`,
+        text: (x) => `Aim ${pct(x.value)} of their ${those} at ${plural[r]}`,
+        short: (x) =>
+          when === "open"
+            ? `${x.value > base ? "Open by banning" : "Rarely open on"} ${plural[r]}`
+            : `${x.value > base ? "Close out" : "Rarely close out"} ${plural[r]} late`,
+        read: (list) => {
+          const rows = list.map((x) => ({
+            id: x.series.id,
+            hit: aimed(x.game, team),
+            of: bansIn(x.game, team).length,
+          }));
+          const of = rows.reduce((s, x) => s + x.of, 0);
+          return {
+            value: rows.reduce((s, x) => s + x.hit, 0) / (of || 1),
+            n: of,
+            luck: () => luckOfAverage(perSeries(rows), base),
+            proof: list
+              .map((x) => ({
+                ...x,
+                note: bansIn(x.game, team)
+                  .filter((c) => f.fillShare[r][c] > 0.5)
+                  .map(champ)
+                  .join(", "),
+              }))
+              .filter((x) => x.note),
+          };
+        },
+      });
+    }
   }
 
   // --- the champion they refuse to play against: against us if we have met enough, otherwise against anyone
@@ -199,7 +211,7 @@ export function habits(f: Forecaster, history: Series[], team: string, us: strin
     const everybody = perSeries(
       league.flatMap(({ series, game }) =>
         openIn(series, game, c)
-          ? teamsOf(game).map((id) => ({ id: `${series.id}/${id}`, hit: Number(bansBy(game, id).includes(c)), of: 1 }))
+          ? teamsOf(game).map((id) => ({ id: `${series.id}/${id}`, hit: Number(bansOf(game, id).includes(c)), of: 1 }))
           : [],
       ),
     );
@@ -218,7 +230,7 @@ export function habits(f: Forecaster, history: Series[], team: string, us: strin
       champ: c,
       read: (list) => {
         const open = list.filter((x) => facing.has(x) && openIn(x.series, x.game, c)),
-          proof = open.filter((x) => bansBy(x.game, team).includes(c));
+          proof = open.filter((x) => bansOf(x.game, team).includes(c));
         return {
           value: proof.length / (open.length || 1),
           n: open.length,

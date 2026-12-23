@@ -1,7 +1,7 @@
 # Undercut: from raw match feeds to a running app.
 #
 #   make setup      install the Python and Node packages, switch on the commit guard
-#   make data       rebuild every derived file from your own clone of the hackathon data (about 5 minutes)
+#   make data       rebuild every derived file from your own clone of the hackathon data (about 15 minutes)
 #   make portraits  store Riot's champion portraits and map with the site (optional, needs the drafts from make data)
 #   make test       commit guard, lint, types, unit tests and the Python v TypeScript parity test
 #   make dev        open the app on http://localhost:5173
@@ -29,7 +29,9 @@ data:
 	$(PY) pipeline/macro.py      # the first 14 minutes
 	$(PY) pipeline/backtest.py   # learn on 2025, score on 2026
 	$(PY) pipeline/ceiling.py    # what a black box would have scored
+	$(PY) pipeline/reasons.py    # what the forecasts lean on
 	$(PY) pipeline/beliefs.py    # draft folklore, tested
+	$(PY) pipeline/traits.py     # which player ratings are real
 	$(PY) pipeline/export.py     # files for the app
 	$(PY) pipeline/paths.py      # jungle and support movement for the map
 	$(PY) pipeline/golden.py     # exact answers the TypeScript engine must reproduce

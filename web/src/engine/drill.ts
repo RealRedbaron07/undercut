@@ -24,10 +24,10 @@ const SEASON = Date.UTC(2026, 0, 1);
 const LATE = 3;
 
 export function makeRound(log: Log, seed: () => number, avoid: Set<string>): Round {
-  const pool = log.series.filter((s) => s.date >= SEASON && s.games.some((g) => g.no >= LATE));
+  const pool = log.series.filter((s) => s.date >= SEASON && s.games.some((g) => g.no >= LATE && g.drafted));
   for (;;) {
     const s = pool[Math.floor(seed() * pool.length)];
-    const late = s.games.filter((g) => g.no >= LATE);
+    const late = s.games.filter((g) => g.no >= LATE && g.drafted);
     const g = late[Math.floor(seed() * late.length)];
     if (avoid.has(g.id) || g.actions.length < 20) continue;
     const world = buildWorld(log, g.blue, g.red, s.id);

@@ -2,7 +2,7 @@
 import type { Forecaster } from "./forecast";
 import { type Early, type Game, plays, ROLE_IDS, type Role, type Series, sideOf } from "./log";
 import { heat, type Mover, type Paths, type Stop, stops } from "./paths";
-import { recentGames } from "./scout";
+import { bansOf, OPENING_BANS, recentGames } from "./scout";
 
 type Entry = { series: Series; game: Game };
 const OBJECTIVES = ["dragon", "grubs", "herald", "tower"] as const;
@@ -49,17 +49,31 @@ export function earlyGame(f: Forecaster, history: Series[], team: string, pids: 
   };
 }
 
-/** Who they ban, most often first, against us when we have met enough and against anyone otherwise. */
-export function banHabits(f: Forecaster, history: Series[], team: string, us: string, k: number) {
+export interface BanRow {
+  champ: number;
+  games: Entry[];
+}
+
+/**
+ * Who they ban, most often first, against us when we have met enough and against anyone otherwise. The first three bans
+ * are made before a champion is on the board, the last two against the draft in front of them, so they are kept apart.
+ */
+export function banHabits(f: Forecaster, history: Series[], team: string, us: string) {
   const { refs } = recentGames(history, team, f.book.now);
   const met = refs.filter((x) => plays(x.series, us));
   const list = met.length >= 6 ? met : refs;
-  const proof = new Map<number, Entry[]>();
+  const proof = [new Map<number, Entry[]>(), new Map<number, Entry[]>()];
   for (const x of list)
-    for (const a of x.game.actions)
-      if (!a.pick && a.blue === (x.game.blue === team)) proof.set(a.champ, [...(proof.get(a.champ) ?? []), x]);
-  const rows = [...proof].map(([champ, games]) => ({ champ, games })).sort((a, b) => b.games.length - a.games.length);
-  return { versusUs: list === met, of: list.length, rows: rows.slice(0, k) };
+    bansOf(x.game, team).forEach((champ, k) => {
+      const by = proof[k < OPENING_BANS ? 0 : 1];
+      by.set(champ, [...(by.get(champ) ?? []), x]);
+    });
+  const rows = (by: Map<number, Entry[]>, k: number): BanRow[] =>
+    [...by]
+      .map(([champ, games]) => ({ champ, games }))
+      .sort((a, b) => b.games.length - a.games.length)
+      .slice(0, k);
+  return { versusUs: list === met, of: list.length, opening: rows(proof[0], 6), closing: rows(proof[1], 4) };
 }
 
 export interface Movement {

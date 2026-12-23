@@ -1,25 +1,21 @@
 /**
  * Everything a coach could have known at a given moment, rebuilt from the draft history.
  *
- * Only series that finished before the moment are read, so replaying an old draft can never leak its result.
+ * Only games that finished before the moment are read, so replaying an old draft can never leak its result.
  * Older games count for less: each fact fades with its own half-life. Same arithmetic as pipeline/state.py.
  */
-import { ROLE_IDS, type Log, type Outside, type Series } from "./log";
+import model from "../data/model.json";
+import { type Drafted, type Kind, type Log, ROLE_IDS, type Series } from "./log";
 
-const DAY = 86_400_000;
-export const HALF_LIFE = {
-  own: 45,
-  meta: 14,
-  metaFast: 6,
-  league: 28,
-  leagueFast: 10,
-  slow: 150,
-  order: 60,
-  timing: 90,
-  form: 60,
-};
+const DAY = 86_400_000,
+  START = Date.UTC(2025, 0, 1);
+const HL = model.half_life;
+const popular: Partial<Record<Kind, number>> = model.kinds.popular;
+const small: Partial<Record<Kind, number>> = model.kinds.small;
 
 export const phaseOf = (slot: number): 0 | 1 | 2 => (slot < 3 ? 0 : slot < 6 ? 1 : 2);
+/** The last two bans of each team come after six picks. */
+export const isLate = (slot: number): 0 | 1 => (slot >= 6 ? 1 : 0);
 
 const grid = (rows: number, n: number) => Array.from({ length: rows }, () => new Float64Array(n));
 
@@ -29,37 +25,59 @@ function bucket(map: Map<string, Float64Array>, key: string, n: number): Float64
   return v;
 }
 
+/** What happened to champions in one group of leagues, and in how many recent games. */
+export interface Tally {
+  games: number;
+  /** Picked, or banned before the first pick. */
+  wanted: Float64Array;
+  earlyBan: Float64Array;
+  lateBan: Float64Array;
+}
+const tally = (n: number): Tally => ({
+  games: 0,
+  wanted: new Float64Array(n),
+  earlyBan: new Float64Array(n),
+  lateBan: new Float64Array(n),
+});
+
 export class Book {
   readonly n: number;
+  /** Days since 2025 began. */
+  readonly day: number;
+
+  // Champions, from every league.
+  readonly meta: Float64Array[];
+  readonly metaFast: Float64Array[];
+  readonly home: Float64Array[];
+  readonly fill: Float64Array[];
+  readonly atHome: Tally;
+  readonly everywhere: Tally;
+  /** Decayed counts of (role, champion) next to (role, champion): same team, and across teams. See `cell`. */
+  readonly together: Float64Array;
+  readonly against: Float64Array;
+  readonly seated: Float64Array[];
+  paired = 0;
+  readonly order = grid(10, 5);
+  readonly timing: Float64Array;
+  readonly timingAll = new Float64Array(3);
+  /** Results beyond what the teams' strength promised, and games: everywhere, and in LCK, LPL and internationals. */
+  readonly strength: [Float64Array, Float64Array];
+  readonly abroad: [Float64Array, Float64Array];
+
+  // Players and teams, from the GRID data alone.
   readonly own = new Map<string, Float64Array>();
   readonly slow = new Map<string, Float64Array>();
   readonly played = new Map<string, Float64Array>();
   readonly wins = new Map<string, Float64Array>();
-  readonly meta: Float64Array[];
-  readonly metaFast: Float64Array[];
-  readonly league: Float64Array[];
-  readonly leagueFast: Float64Array[];
-  readonly fill: Float64Array[];
-  readonly presence: Float64Array;
-  readonly banned: Float64Array;
-  readonly picked: Float64Array;
-  readonly pair: Float64Array;
-  readonly versus: Float64Array;
-  readonly lane: Float64Array[];
-  readonly timing: Float64Array;
-  readonly timingAll = new Float64Array(3);
-  readonly formOver: Float64Array;
-  readonly formGames: Float64Array;
-  /** Bans a team made, and bans that opponents aimed at it. */
-  readonly teamBans = new Map<string, Float64Array>();
-  readonly bansAt = new Map<string, Float64Array>();
-  readonly teamGames = new Map<string, number>();
-  readonly order = grid(10, 5);
-  readonly teamOrder = new Map<string, Float64Array>();
+  readonly lately: [Map<string, Float64Array>, Map<string, Float64Array>] = [new Map(), new Map()];
   readonly rolePlayers = ROLE_IDS.map(() => new Set<string>());
+  /** Bans a team made, and bans that opponents aimed at it: [the first three of a draft, the last two]. */
+  readonly teamBans = [new Map<string, Float64Array>(), new Map<string, Float64Array>()];
+  readonly bansAt = [new Map<string, Float64Array>(), new Map<string, Float64Array>()];
+  readonly teamGames = new Map<string, number>();
+  readonly teamOrder = new Map<string, Float64Array>();
   readonly elo = new Map<string, number>();
-  recentGames = 0;
-  slowGames = 0;
+  private readonly repeats = new Map<string, [count: number, day: number]>();
 
   constructor(
     readonly log: Log,
@@ -68,148 +86,165 @@ export class Book {
     history: Series[],
   ) {
     const n = (this.n = log.champs.length);
+    this.day = (now - START) / DAY;
     this.meta = grid(5, n);
     this.metaFast = grid(5, n);
-    this.league = grid(5, n);
-    this.leagueFast = grid(5, n);
+    this.home = grid(5, n);
     this.fill = grid(5, n);
-    this.presence = new Float64Array(n);
-    this.banned = new Float64Array(n);
-    this.picked = new Float64Array(n);
-    this.pair = new Float64Array(n * n);
-    this.versus = new Float64Array(n * n);
-    this.lane = grid(5, n * n);
+    this.seated = grid(5, n);
+    this.atHome = tally(n);
+    this.everywhere = tally(n);
+    this.together = new Float64Array(25 * n * n);
+    this.against = new Float64Array(25 * n * n);
     this.timing = new Float64Array(n * 3);
-    this.formOver = new Float64Array(n);
-    this.formGames = new Float64Array(n);
+    this.strength = [new Float64Array(n), new Float64Array(n)];
+    this.abroad = [new Float64Array(n), new Float64Array(n)];
     for (const s of history) this.write(s);
-    for (const g of log.outside ?? []) if (g.date < now) this.writeOutside(g);
+    for (const g of log.elsewhere) {
+      if (g.day >= this.day - model.spacing) break;
+      this.learn(g);
+    }
   }
 
   rating(team: string): number {
     return this.elo.get(team) ?? 1500;
   }
 
-  /** What another league says about champions: what is played, banned and drafted together. Nothing about people. */
-  private writeOutside(g: Outside): void {
+  /** Where `together` and `against` keep champion `a` in role `r` next to champion `b` in role `q`. */
+  cell(r: number, a: number, q: number, b: number): number {
+    return ((r * 5 + q) * this.n + b) * this.n + a;
+  }
+
+  private fade(day: number, halfLife: number): number {
+    return 2 ** ((day - this.day) / halfLife);
+  }
+
+  /** What one game says about champions, whoever played it. */
+  private learn(g: Drafted): void {
     const { n } = this;
-    const age = Math.max(0, (this.now - g.date) / DAY);
-    const f = (halfLife: number) => 0.5 ** (age / halfLife);
-    const meta = f(HALF_LIFE.meta),
-      fast = f(HALF_LIFE.metaFast),
-      slow = f(HALF_LIFE.slow),
-      order = f(HALF_LIFE.order),
-      timing = f(HALF_LIFE.timing);
-    const roleOf = new Map<number, number>();
-    for (const side of [0, 1] as const) {
-      const mine = g.seats[side],
-        theirs = g.seats[1 - side];
-      for (const r of ROLE_IDS) {
-        const c = mine[r];
-        if (c < 0) continue;
-        roleOf.set(c, r);
-        this.meta[r][c] += meta;
-        this.metaFast[r][c] += fast;
-        this.fill[r][c] += slow;
-        this.picked[c] += slow;
-        for (const q of ROLE_IDS) if (q !== r && mine[q] >= 0) this.pair[c * n + mine[q]] += slow;
-        for (const e of theirs) if (e >= 0) this.versus[c * n + e] += slow;
-        if (theirs[r] >= 0) this.lane[r][c * n + theirs[r]] += slow;
+    const at = (halfLife: number) => this.fade(g.day, halfLife);
+    const little = small[g.kind] ?? 1,
+      much = popular[g.kind] ?? 1;
+    const meta = at(HL.meta),
+      fast = at(HL.meta_fast),
+      home = at(HL.home),
+      pairs = at(HL.pairs),
+      slow = at(HL.slow),
+      results = at(HL.results),
+      order = at(HL.order) * little,
+      timing = at(HL.timing) * little;
+    const ours = g.home === this.leagueId;
+    const scopes: [Tally, number][] = ours
+      ? [
+          [this.atHome, meta],
+          [this.everywhere, meta * little],
+        ]
+      : [[this.everywhere, meta * little]];
+    this.paired += pairs;
+    for (let i = 0; i < 10; i++) {
+      const c = g.seats[i];
+      if (c < 0) continue;
+      const r = i % 5,
+        blue = i < 5,
+        over = blue ? g.over : -g.over;
+      this.meta[r][c] += meta * much * g.fresh[i];
+      this.metaFast[r][c] += fast * much * g.fresh[i];
+      if (ours) this.home[r][c] += home;
+      this.fill[r][c] += slow * little;
+      this.seated[r][c] += pairs;
+      this.strength[0][c] += slow * over;
+      this.strength[1][c] += slow;
+      if (g.kind === "top") {
+        this.abroad[0][c] += results * over;
+        this.abroad[1][c] += results;
+      }
+      for (const [t, w] of scopes) t.wanted[c] += w;
+      for (let j = 0; j < 10; j++) {
+        const x = g.seats[j];
+        if (x < 0 || i === j) continue;
+        const table = j < 5 === blue ? this.together : this.against;
+        table[((r * 5 + (j % 5)) * n + x) * n + c] += pairs;
       }
     }
-    this.recentGames += meta;
-    this.slowGames += slow;
-    for (const c of g.bans)
-      if (c >= 0) {
-        this.presence[c] += meta;
-        this.banned[c] += meta;
-      }
+    for (const [t, w] of scopes) {
+      t.games += w;
+      for (const c of g.earlyBans)
+        if (c >= 0) {
+          t.wanted[c] += w;
+          t.earlyBan[c] += w;
+        }
+      for (const c of g.lateBans) if (c >= 0) t.lateBan[c] += w;
+    }
     g.picks.forEach((c, slot) => {
-      if (c < 0) return;
-      const ph = phaseOf(slot),
-        r = roleOf.get(c);
-      this.presence[c] += meta;
+      const ph = phaseOf(slot);
       this.timing[c * 3 + ph] += timing;
       this.timingAll[ph] += timing;
-      if (r !== undefined) this.order[slot][r] += order;
+      const seat = g.seats.indexOf(c);
+      if (seat >= 0) this.order[slot][seat % 5] += order;
     });
   }
 
+  /** How much the next pick of a champion by the same player still says about the champion. */
+  private freshness(day: number, pid: string, champ: number): number {
+    const key = `${pid}/${champ}`;
+    const [seen, last] = this.repeats.get(key) ?? [0, day];
+    const count = seen * 2 ** ((last - day) / HL.meta);
+    this.repeats.set(key, [count + 1, day]);
+    return 1 / (1 + count);
+  }
+
+  /** Add a finished series: its champions, and what it says about the players and teams in it. */
   private write(s: Series): void {
     const { n } = this;
-    const age = Math.max(0, (this.now - s.date) / DAY);
-    const f = (halfLife: number) => 0.5 ** (age / halfLife);
-    const own = f(HALF_LIFE.own),
-      meta = f(HALF_LIFE.meta),
-      fast = f(HALF_LIFE.metaFast),
-      lg = f(HALF_LIFE.league),
-      lgFast = f(HALF_LIFE.leagueFast);
-    const slow = f(HALF_LIFE.slow),
-      order = f(HALF_LIFE.order),
-      timing = f(HALF_LIFE.timing),
-      form = f(HALF_LIFE.form);
-    const home = s.league === this.leagueId;
+    const day = (s.date - START) / DAY;
+    const own = this.fade(day, HL.own),
+      slow = this.fade(day, HL.slow),
+      results = this.fade(day, HL.results),
+      order = this.fade(day, HL.order);
     for (const g of s.games) {
       const teams = [g.blue, g.red];
-      const roleOf = [new Map<number, number>(), new Map<number, number>()];
-      for (const side of [0, 1] as const) {
-        const seats = g.seats[side];
-        const didWin = (side === 0) === g.blueWon;
-        for (const r of ROLE_IDS) {
-          const { pid, champ: c } = seats[r];
-          roleOf[side].set(c, r);
-          bucket(this.own, pid, n)[c] += own;
-          bucket(this.slow, pid, n)[c] += slow;
-          bucket(this.played, pid, n)[c] += 1;
-          if (didWin) bucket(this.wins, pid, n)[c] += 1;
-          this.meta[r][c] += meta;
-          this.metaFast[r][c] += fast;
-          if (home) {
-            this.league[r][c] += lg;
-            this.leagueFast[r][c] += lgFast;
-          }
-          this.fill[r][c] += slow;
-          this.picked[c] += slow;
-          this.rolePlayers[r].add(pid);
-          for (const q of ROLE_IDS) if (q !== r) this.pair[c * n + seats[q].champ] += slow;
-          for (const q of ROLE_IDS) this.versus[c * n + g.seats[1 - side][q].champ] += slow;
-          this.lane[r][c * n + g.seats[1 - side][r].champ] += slow;
-        }
-      }
-      for (const t of teams) this.teamGames.set(t, (this.teamGames.get(t) ?? 0) + own);
-      this.recentGames += meta;
-      this.slowGames += slow;
-      let slot = 0;
-      for (const a of g.actions) {
-        const side = a.blue ? 0 : 1;
-        this.presence[a.champ] += meta;
-        if (!a.pick) {
-          this.banned[a.champ] += meta;
-          bucket(this.teamBans, teams[side], n)[a.champ] += own;
-          bucket(this.bansAt, teams[1 - side], n)[a.champ] += own;
-          continue;
-        }
-        const ph = phaseOf(slot);
-        this.timing[a.champ * 3 + ph] += timing;
-        this.timingAll[ph] += timing;
-        const r = roleOf[side].get(a.champ);
-        if (r !== undefined && slot < 10) {
-          this.order[slot][r] += order;
-          bucket(this.teamOrder, teams[side], 50)[slot * 5 + r] += order;
-        }
-        slot++;
-      }
       const eb = this.rating(g.blue),
         er = this.rating(g.red);
-      const p = 1 / (1 + 10 ** (-(eb - er + 25) / 400));
-      const y = g.blueWon ? 1 : 0;
-      for (const side of [0, 1] as const)
-        for (const seat of g.seats[side]) {
-          this.formOver[seat.champ] += form * (side === 0 ? y - p : p - y);
-          this.formGames[seat.champ] += form;
+      const over = (g.blueWon ? 1 : 0) - 1 / (1 + 10 ** (-(eb - er + 25) / 400));
+      const bans = g.actions.filter((a) => !a.pick),
+        picks = g.drafted ? g.actions.filter((a) => a.pick) : [];
+      const seats = g.seats.flat();
+      this.learn({
+        day,
+        home: s.league,
+        kind: model.kinds.ours[s.league] as Kind,
+        seats: seats.map((x) => x.champ),
+        fresh: seats.map((x) => this.freshness(day, x.pid, x.champ)),
+        earlyBans: bans.slice(0, 6).map((a) => a.champ),
+        lateBans: bans.slice(6).map((a) => a.champ),
+        picks: picks.map((a) => a.champ),
+        over,
+      });
+      seats.forEach(({ pid, champ: c }, i) => {
+        const won = i < 5 === g.blueWon;
+        bucket(this.own, pid, n)[c] += own;
+        bucket(this.slow, pid, n)[c] += slow;
+        bucket(this.played, pid, n)[c] += 1;
+        bucket(this.lately[1], pid, n)[c] += results;
+        if (won) {
+          bucket(this.wins, pid, n)[c] += 1;
+          bucket(this.lately[0], pid, n)[c] += results;
         }
-      this.elo.set(g.blue, eb + 28 * (y - p));
-      this.elo.set(g.red, er - 28 * (y - p));
+        this.rolePlayers[i % 5].add(pid);
+      });
+      bans.forEach((a, k) => {
+        const late = k < 6 ? 0 : 1;
+        bucket(this.teamBans[late], teams[a.blue ? 0 : 1], n)[a.champ] += own;
+        bucket(this.bansAt[late], teams[a.blue ? 1 : 0], n)[a.champ] += own;
+      });
+      for (const t of teams) this.teamGames.set(t, (this.teamGames.get(t) ?? 0) + own);
+      picks.slice(0, 10).forEach((a, slot) => {
+        const side = a.blue ? 0 : 1;
+        const r = g.seats[side].findIndex((x) => x.champ === a.champ);
+        if (r >= 0) bucket(this.teamOrder, teams[side], 50)[slot * 5 + r] += order;
+      });
+      this.elo.set(g.blue, eb + 28 * over);
+      this.elo.set(g.red, er - 28 * over);
     }
   }
 }

@@ -6,10 +6,15 @@ export const Star = ({ size = 20, on = true }: { size?: number; on?: boolean }) 
   </svg>
 );
 
-/** A rating out of three, one star per good reason. */
+/** A rating out of three, one star per good reason: he plays it, it fits this draft, it has been winning. */
 export function Stars({ n, of = 3 }: { n: number; of?: number }) {
   return (
-    <span className="stars" role="img" aria-label={`${n} of ${of} stars`}>
+    <span
+      className="stars"
+      role="img"
+      aria-label={`${n} of ${of} stars`}
+      title="One star each: he plays it, it fits this draft, it has been winning"
+    >
       {Array.from({ length: of }, (_, i) => (
         <Star key={i} on={i < n} />
       ))}

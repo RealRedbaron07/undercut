@@ -41,11 +41,10 @@ def rows(X, M, y, extra, pick):
 
 def main():
     games, drafts, players, champs = load()
-    D = B.collect(series_list(games, drafts, players, champs), len(champs), background(players, champs))
-    X, M, y = B.pack(D["live"])
-    info = D["live"]["info"]
-    extra = np.array([[i["role"], i["game"], i["slot"], i.get("hist", 0)] for i in info], dtype=np.float32)
-    year = np.array([i["date"].year for i in info])
+    _, live, _ = B.collect(series_list(games, drafts, players, champs), len(champs), background(players, champs))
+    X, M, y = live.arrays()
+    extra = np.stack([live.column(k) for k in ("role", "game", "slot", "hist")], 1).astype(np.float32)
+    year = live.column("year")
     ok = M[np.arange(len(y)), y]
     learn, score = np.where((year == 2025) & ok)[0], np.where(year == 2026)[0]
     A, hit, size = rows(X, M, y, extra, learn)
@@ -63,7 +62,7 @@ def main():
         rank, k = [], 0
         for i, n in zip(score, size_t):
             legal, mine = np.where(M[i])[0], s[k : k + n]
-            rank.append((mine > mine[legal == y[i]][0]).sum() if ok[i] else 999)
+            rank.append((mine >= mine[legal == y[i]][0]).sum() - 1 if ok[i] else 999)
             k += n
         rank = np.array(rank)
         out[name] = dict(

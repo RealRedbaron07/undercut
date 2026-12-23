@@ -28,6 +28,7 @@ BANNED = [
     "*.duckdb",
     "*.db",
     "*.pkl",
+    "*.bin",
     "*series.csv",
     "stl-hackathon-*",
     "*/stl-hackathon-*",

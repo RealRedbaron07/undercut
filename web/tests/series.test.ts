@@ -1,5 +1,17 @@
 import { describe, expect, it } from "vitest";
-import { actor, bansOf, type DraftGame, gone, goneIn, isDone, picksOf, rules, STEPS } from "../src/engine/series";
+import type { Action, Game } from "../src/engine/log";
+import {
+  actor,
+  bansOf,
+  type DraftGame,
+  fromArchive,
+  gone,
+  goneIn,
+  isDone,
+  picksOf,
+  rules,
+  STEPS,
+} from "../src/engine/series";
 
 const game = (steps: (number | null)[], extra: Partial<DraftGame> = {}): DraftGame => ({
   no: 1,
@@ -78,5 +90,37 @@ describe("chance gone", () => {
     expect(gone(0)).toBe(0);
     expect(gone(1)).toBe(1);
     expect(gone(0.6)).toBeGreaterThan(gone(0.4));
+  });
+});
+
+describe("a game from the archive", () => {
+  const seat = (from: number) => [0, 1, 2, 3, 4].map((r) => ({ pid: `p${from + r}`, champ: from + r }));
+  const archived = (order: number[], drafted: boolean): Game => ({
+    id: "x",
+    no: 1,
+    patch: null,
+    blue: "A",
+    red: "B",
+    blueFirst: true,
+    blueWon: true,
+    seconds: 0,
+    seats: [seat(10), seat(15)],
+    actions: [
+      ...[0, 1, 2, 3, 4, 5].map((c): Action => ({ pick: false, blue: c % 2 === 0, champ: c })),
+      ...order.map((c): Action => ({ pick: true, blue: c < 15, champ: c })),
+    ],
+    early: [null, null],
+    drafted,
+  });
+  const real = [10, 15, 16, 11, 12, 17, 18, 13, 14, 19];
+  it("keeps the real draft order", () => {
+    const g = fromArchive(archived(real, true), "A");
+    expect(g.steps.slice(6, 12)).toEqual(real.slice(0, 6));
+    expect(picksOf(g, "us")).toEqual([10, 11, 12, 13, 14]);
+  });
+  it("burns all ten champions even when the feed only lists them by seat", () => {
+    const bySeat = [10, 15, 11, 16, 12, 17, 13, 18, 14, 19];
+    const g = fromArchive(archived(bySeat, false), "A");
+    expect([...picksOf(g, "us"), ...picksOf(g, "them")].sort()).toEqual([...real].sort());
   });
 });

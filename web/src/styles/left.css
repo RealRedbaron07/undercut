@@ -121,6 +121,13 @@
   text-align: center;
   transition: opacity 0.2s;
 }
+.lane-pool li.more {
+  width: auto;
+  align-content: center;
+  height: 56px;
+  color: var(--soft);
+  font-size: 1rem;
+}
 .lane-pool .champ {
   transition: opacity 0.45s;
 }

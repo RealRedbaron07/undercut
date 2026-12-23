@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { flip } from "./engine/forecast";
-import { decode, type Log, type RawLog } from "./engine/log";
+import { decode, decodeElsewhere, type Log, type RawLog } from "./engine/log";
 import { moment, rules } from "./engine/series";
 import { Draft } from "./pages/draft/Draft";
 import { Drill } from "./pages/Drill";
@@ -65,8 +65,9 @@ export function App() {
       if (!r.ok) throw new Error(String(r.status));
       return r.json() as Promise<RawLog>;
     });
-    Promise.all([drafts, findArt()])
-      .then(([raw]) => setLog(decode(raw)))
+    const elsewhere = fetch("./data/elsewhere.bin").then((r) => (r.ok ? r.arrayBuffer() : null));
+    Promise.all([drafts, elsewhere, findArt()])
+      .then(([raw, more]) => setLog(decode(raw, decodeElsewhere(more))))
       .catch(() => setError(true));
   }, []);
   if (error)
@@ -81,7 +82,7 @@ export function App() {
   if (!log)
     return (
       <main className="blocked">
-        <p>Reading 1,731 drafts</p>
+        <p>Reading 21,000 drafts</p>
       </main>
     );
   return <Room log={log} />;
@@ -160,10 +161,11 @@ function Room({ log }: { log: Log }) {
       <footer className="small-print">
         <a href="#proof">Can you trust it?</a>
         <p>
-          Match data by GRID for Sky's The Limit 2026. Not endorsed by Cloud9, JetBrains, GRID or Riot Games. Undercut
-          isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially
-          involved in producing or managing Riot Games properties. Riot Games and all associated properties are
-          trademarks or registered trademarks of Riot Games, Inc.
+          Match data by GRID for Sky's The Limit 2026, and by Oracle's Elixir for every other league. Not endorsed by
+          Cloud9, JetBrains, GRID, Oracle's Elixir or Riot Games. Undercut isn't endorsed by Riot Games and doesn't
+          reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games
+          properties. Riot Games and all associated properties are trademarks or registered trademarks of Riot Games,
+          Inc.
         </p>
       </footer>
       <EvidenceSheet evidence={evidence} close={() => setEvidence(null)} />

@@ -1,4 +1,4 @@
-/** Win odds: team strength, side and series score, moved only by the draft signals that survived testing (fit and recent form). */
+/** Win odds: team strength, side and series score, moved only by the one draft signal that survived testing: champion strength. */
 import data from "../data/beliefs.json";
 import model from "../data/model.json";
 import type { Forecaster } from "./forecast";
@@ -9,22 +9,8 @@ const sigmoid = (x: number) => 1 / (1 + Math.exp(-x));
 export interface Odds {
   /** Before a single champion is picked. */
   base: number;
+  /** With the champions picked so far. */
   now: number;
-  /** Win-rate points the draft has moved so far, split by cause. */
-  synergy: number;
-  form: number;
-}
-
-/** Average pair fit of a draft, 0 when there are fewer than two picks. */
-export function fit(f: Forecaster, picks: number[]): number {
-  let s = 0,
-    k = 0;
-  for (let i = 0; i < picks.length; i++)
-    for (let j = i + 1; j < picks.length; j++) {
-      s += f.synergy(picks[i], picks[j]);
-      k++;
-    }
-  return k ? s / k : 0;
 }
 
 /** Where the series stands, seen from us. */
@@ -74,14 +60,6 @@ export function odds(
     (w.elo * (f.book.rating(usId) - f.book.rating(themId))) / 100 +
     (weBlue ? w.blue : -w.blue) +
     w.lead * leadOf(score);
-  // Scale by how much of each draft exists, so two picks cannot swing the odds like ten.
-  const weight = (p: number[]) => (p.length * (p.length - 1)) / 20;
-  const synergy = w.synergy * (fit(f, ours) * weight(ours) - fit(f, theirs) * weight(theirs));
-  const sum = (p: number[]) => p.reduce((s, c) => s + f.form[c], 0);
-  const form = w.form * (sum(ours) - sum(theirs));
-  const p0 = sigmoid(base),
-    p1 = sigmoid(base + synergy + form);
-  const total = synergy + form;
-  const part = (x: number) => (total === 0 ? 0 : (100 * (p1 - p0) * x) / total);
-  return { base: p0, now: p1, synergy: part(synergy), form: part(form) };
+  const sum = (p: number[]) => p.reduce((s, c) => s + f.strength[c], 0);
+  return { base: sigmoid(base), now: sigmoid(base + w.strength * (sum(ours) - sum(theirs))) };
 }

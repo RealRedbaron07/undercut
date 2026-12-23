@@ -3,14 +3,17 @@ import { actor, type DraftGame, fromArchive, isDone, STEPS } from "../../engine/
 import { useDesk } from "../../state";
 import { day, pct } from "../../ui/bits";
 
-/** The draft that really happened, if we are standing in front of a real series, and whether the board still follows it. */
-export function useScript(): { script: DraftGame | null; onScript: boolean } {
+/**
+ * The draft that really happened, if we are standing in front of a real series and the feed recorded it, and whether the
+ * board still follows it. `lost` says that the game was played but its draft order is not in the data.
+ */
+export function useScript(): { script: DraftGame | null; onScript: boolean; lost: boolean } {
   const { state, world } = useDesk();
   const g = state.now;
   const real = world.real?.games.find((x) => x.no === g.no);
-  const script = useMemo(() => (real ? fromArchive(real, world.us.id) : null), [real, world.us.id]);
+  const script = useMemo(() => (real?.drafted ? fromArchive(real, world.us.id) : null), [real, world.us.id]);
   const onScript = script !== null && script.weFirst === g.weFirst && g.steps.every((c, i) => c === script.steps[i]);
-  return { script, onScript };
+  return { script, onScript, lost: real?.drafted === false };
 }
 
 /** VOD review: play the real draft one move at a time. Each move is scored against the forecast before it is shown. */
@@ -28,9 +31,7 @@ export function Replay({ script, onScript }: { script: DraftGame; onScript: bool
     const champ = script.steps[step];
     if (champ === null) return send({ do: "lock", champ });
     const who = actor(g, step);
-    const p = STEPS[step].pick
-      ? world.f.next(moments[who]).p
-      : world.f.ban(moments[who], rules.bannedBy[who], step >= 12);
+    const p = STEPS[step].pick ? world.f.next(moments[who]).p : world.f.ban(moments[who], rules.bannedBy[who]);
     const rank = p.reduce((k, v) => k + (v > p[champ] ? 1 : 0), 1);
     send({ do: "lock", champ, call: { no: g.no, step, champ, rank, chance: p[champ] } });
   };

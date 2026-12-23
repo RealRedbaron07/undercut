@@ -1,8 +1,25 @@
 import { describe, expect, it } from "vitest";
-import { banList, bestPerRole, pickList, poolOf, type Table } from "../src/engine/advice";
+import {
+  answers,
+  banList,
+  bestPerRole,
+  lineup,
+  type PickAdvice,
+  pickList,
+  poolOf,
+  type Table,
+} from "../src/engine/advice";
 import { Book } from "../src/engine/book";
 import { flip, Forecaster } from "../src/engine/forecast";
-import { type Game, type Log, ROLE_IDS, type Role, type Series } from "../src/engine/log";
+import {
+  decodeElsewhere,
+  type Drafted,
+  type Game,
+  type Log,
+  ROLE_IDS,
+  type Role,
+  type Series,
+} from "../src/engine/log";
 import { type DraftGame, lookAhead, moment, rules, underway } from "../src/engine/series";
 
 /** A tiny league: eight champions per role, two teams, no real data. Champion c belongs to role c % 5. */
@@ -32,6 +49,7 @@ const makeGame = (no: number, k: number): Game => {
       ...order.map((i) => ({ pick: true, blue: i < 5, champ: all[i].champ })),
     ],
     early: [null, null],
+    drafted: true,
   };
 };
 const history: Series[] = Array.from({ length: 10 }, (_, i) => ({
@@ -55,6 +73,7 @@ const log: Log = {
   players: new Map(),
   leagues: ["Test"],
   series: history,
+  elsewhere: [],
 };
 const f = new Forecaster(new Book(log, NOW, 0, history));
 const us = { id: "A", pids: ROLE_IDS.map((r) => `a${r}`) },
@@ -106,6 +125,39 @@ describe("what the app tells a coach to do", () => {
   it("gives the star for a role to a champion that player really brings", () => {
     for (const p of bestPerRole(stand(BANS).table)) expect(poolOf(f, us, p.role).champs.has(p.champ)).toBe(true);
   });
+  it("never gives two players the same champion: the better line-up decides who gets a flex pick", () => {
+    const even = { fit: 0, strong: 0, series: 0, ours: 0.1, why: [], fresh: false };
+    const pick = (champ: number, role: Role, stars: number): PickAdvice => ({ ...even, champ, role, stars });
+    const who = (...lists: PickAdvice[][]) => lineup(lists).map((p) => p.champ);
+    // Both would take 7 first. The bot laner has something as good, so the mid laner gets it, and the other way round.
+    expect(who([pick(7, 2, 2), pick(8, 2, 1)], [pick(7, 3, 2), pick(9, 3, 2)])).toEqual([7, 9]);
+    expect(who([pick(7, 2, 2), pick(8, 2, 2)], [pick(7, 3, 2), pick(9, 3, 1)])).toEqual([8, 7]);
+    // Nothing else to offer: better one good pick than the same one twice.
+    expect(who([pick(7, 2, 2)], [pick(7, 3, 2)])).toEqual([7]);
+  });
+  it("answers a pick only with champions that player brings, however popular another one is", () => {
+    const { legal } = stand(BANS);
+    // Every other league plays a champion in each role that our player has never shown.
+    const trend = ROLE_IDS.map((r) => of(r + 1, 5) % N);
+    const abroad = Array.from({ length: 60 }, (): Drafted => ({
+      day: (NOW - Date.UTC(2025, 0, 1)) / DAY - 3,
+      home: -1,
+      kind: "top",
+      seats: [...trend, ...ROLE_IDS.map((r) => of(r, 7))],
+      fresh: Array(10).fill(1),
+      earlyBans: [],
+      lateBans: [],
+      picks: [],
+      over: 0,
+    }));
+    const wide = new Forecaster(new Book({ ...log, elsewhere: abroad }, NOW, 0, history));
+    for (const r of [0, 1, 2, 3] as Role[]) {
+      expect([legal.open[trend[r]], wide.roleShare[r][trend[r]] > 0.2]).toEqual([1, true]);
+      const list = answers(wide, history, us, r, of(r, 1), legal.open, 8).map((a) => a.champ);
+      expect(list.length).toBeGreaterThan(0);
+      for (const c of list) expect(poolOf(wide, us, r).champs.has(c)).toBe(true);
+    }
+  });
   it("says so when it has hardly seen a player, instead of calling his pool empty", () => {
     const known = poolOf(f, us, 2);
     expect([known.few, known.games]).toEqual([false, 20]);
@@ -132,27 +184,76 @@ describe("what the app tells a coach to do", () => {
 
 describe("matches from other leagues", () => {
   const row = (k: number) => ROLE_IDS.map((r) => of(r, k));
-  const abroad = (date: number) => ({
-    date,
-    seats: [row(6), row(7)] as [number[], number[]],
-    bans: row(5),
-    picks: row(6),
+  const daysAgo = (days: number) => (NOW - Date.UTC(2025, 0, 1)) / DAY - days;
+  const match = (more: Partial<Drafted> = {}): Drafted => ({
+    day: daysAgo(2),
+    home: -1,
+    kind: "top",
+    seats: [...row(6), ...row(7)],
+    fresh: Array(10).fill(1),
+    earlyBans: row(5),
+    lateBans: row(4),
+    picks: [],
+    over: 0.5,
+    ...more,
   });
-  const see = (date: number) => new Forecaster(new Book({ ...log, outside: [abroad(date)] }, NOW, 0, history));
-  const more = see(NOW - 2 * DAY);
+  const read = (...elsewhere: Drafted[]) => new Forecaster(new Book({ ...log, elsewhere }, NOW, 0, history));
+  const more = read(match());
+
   it("move what is popular", () => {
     expect(more.meta[2][of(2, 6)]).toBeGreaterThan(f.meta[2][of(2, 6)]);
-    expect(more.presence[of(2, 5)]).toBeGreaterThan(f.presence[of(2, 5)] * 0.99);
   });
   it("say nothing about any player or team", () => {
     for (const team of [us, them])
       for (const r of ROLE_IDS)
-        for (const key of ["own", "played", "wins", "recent"] as const)
+        for (const key of ["own", "played", "wins", "recent", "winning"] as const)
           expect(more.habit(team.pids[r], r)[key]).toEqual(f.habit(team.pids[r], r)[key]);
     expect(more.book.rating("A")).toBe(f.book.rating("A"));
   });
-  it("count only once they have been played", () => {
-    expect(see(NOW + DAY).meta).toEqual(f.meta);
+  it("count only once they are safely over", () => {
+    for (const day of [daysAgo(-1), daysAgo(0.1)]) expect(read(match({ day })).meta).toEqual(f.meta);
+  });
+  it("make a champion strong by results the teams' strength does not explain, wherever they come from", () => {
+    const [won, lost] = [of(2, 6), of(2, 7)];
+    expect(more.strength[won]).toBeGreaterThan(f.strength[won]);
+    expect(more.strength[lost]).toBeLessThan(f.strength[lost]);
+    // But only the best leagues say something about winning there.
+    expect(more.abroad[won]).toBeGreaterThan(0);
+    expect(read(match({ kind: "low" })).abroad[won]).toBe(0);
+  });
+  it("count one player's favourite for less than the same champion picked by many", () => {
+    const star = read(match({ fresh: Array(10).fill(0.2) }));
+    expect(star.meta[2][of(2, 6)]).toBeLessThan(more.meta[2][of(2, 6)]);
+    expect(star.strength[of(2, 6)]).toBe(more.strength[of(2, 6)]);
+  });
+  it("take an early ban as a sign that a champion is wanted, and a late one as an answer to the draft", () => {
+    const home = (early: number, late: number) => read(match({ home: 0, earlyBans: [early], lateBans: [late] }));
+    const c = of(1, 2);
+    expect(home(c, 0).contested[c]).toBeGreaterThan(home(0, c).contested[c]);
+  });
+  it("read the packed file, and shrug at one that is not there", () => {
+    const bytes = new Uint8Array(35).fill(255);
+    // Day 100 in fiftieths, a first division, not one of our leagues, blue won an even game.
+    bytes.set([0x88, 0x13, 2, 255, 64, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0xff, 0xff, 0xff, 0xff, 0xf7]);
+    const [g, ...rest] = decodeElsewhere(bytes.buffer);
+    expect(rest).toEqual([]);
+    expect([g.day, g.kind, g.home, g.picks]).toEqual([100, "major", -1, []]);
+    expect(g.over).toBeCloseTo(0.5, 1);
+    expect(g.seats).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9]);
+    expect(g.fresh.slice(-2)).toEqual([1, 7 / 15]);
+    expect(g.earlyBans).toEqual(Array(6).fill(-1));
+    // A site without the file answers with nothing, or with its own front page.
+    expect([decodeElsewhere(null), decodeElsewhere(new ArrayBuffer(1234))]).toEqual([[], []]);
+  });
+});
+
+describe("games whose feed lists the picks by seat", () => {
+  const seated = history.map((s) => ({ ...s, games: s.games.map((g) => ({ ...g, drafted: false })) }));
+  const blind = new Forecaster(new Book({ ...log, series: seated }, NOW, 0, seated));
+  it("still say who plays what, but nothing about the order", () => {
+    expect(blind.habit("a2", 2).played).toEqual(f.habit("a2", 2).played);
+    expect(blind.meta).toEqual(f.meta);
+    expect(blind.book.order.flatMap((v) => [...v]).every((v) => v === 0)).toBe(true);
   });
 });
 
@@ -165,7 +266,7 @@ describe("the rest of the series", () => {
   });
   it("counts champions a player has never shown as unlikely, not impossible", () => {
     const m = stand(BANS).table.m;
-    const p = f.live(m, 1 as Role, f.roles(m.theirs, m.them)).p;
+    const { p } = f.live(m, 1 as Role);
     expect(p.reduce((a, b) => a + b, 0)).toBeCloseTo(1, 9);
   });
 });

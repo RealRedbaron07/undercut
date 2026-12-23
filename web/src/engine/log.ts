@@ -1,4 +1,5 @@
 /** Draft history: every pro game's teams, players, picks, bans and result, in time order. */
+import model from "../data/model.json";
 
 export type Role = 0 | 1 | 2 | 3 | 4;
 export const ROLE_IDS: Role[] = [0, 1, 2, 3, 4];
@@ -55,6 +56,8 @@ export interface Game {
   seats: [Seat[], Seat[]];
   actions: Action[];
   early: [Early | null, Early | null];
+  /** False for a few games whose feed lists the picks by seat: we know who played what, but not in which order. */
+  drafted: boolean;
 }
 
 export interface Series {
@@ -67,14 +70,27 @@ export interface Series {
   games: Game[];
 }
 
-/** A match from a league the GRID data does not cover. Champions only: no teams, no players, no result. */
-export interface Outside {
-  date: number;
-  /** [blue, red], each in role order; -1 for a champion we do not know. */
-  seats: [number[], number[]];
-  /** In draft order. */
-  bans: number[];
+export type Kind = "top" | "west" | "major" | "low";
+
+/** One game, reduced to what it says about champions. Our games and those from elsewhere come in the same shape. */
+export interface Drafted {
+  /** Days since 2025 began. */
+  day: number;
+  /** One of our leagues, or -1. */
+  home: number;
+  kind: Kind;
+  /** Champion per role, blue then red; -1 where unknown. */
+  seats: number[];
+  /** Same order: 1, or less when the same player keeps repeating the champion. */
+  fresh: number[];
+  /** The first three of each team, before a single champion is on the board. */
+  earlyBans: number[];
+  /** The last two, often there to close a counterpick: not a sign of the meta. */
+  lateBans: number[];
+  /** In draft order; empty where only the seats were recorded. */
   picks: number[];
+  /** Blue's result minus what the team ratings promised. */
+  over: number;
 }
 
 export interface Log {
@@ -83,7 +99,8 @@ export interface Log {
   players: Map<string, string>;
   leagues: string[];
   series: Series[];
-  outside?: Outside[];
+  /** Matches from other leagues, in time order. No teams, no players: only what they say about champions. */
+  elsewhere: Drafted[];
 }
 
 type RawEarly = [
@@ -112,6 +129,7 @@ type RawGame = [
   number[],
   RawEarly | null,
   RawEarly | null,
+  0 | 1,
 ];
 
 export interface RawLog {
@@ -121,8 +139,6 @@ export interface RawLog {
   events: [string, string][];
   leagues: string[];
   series: [string, string, number, number, number, RawGame[]][];
-  /** Minutes since 1970, then blue, red, bans and picks as one run of champion numbers. */
-  outside?: [number, number[]][];
 }
 
 const seats = (flat: (string | number)[]): Seat[] =>
@@ -143,7 +159,37 @@ const early = (e: RawEarly | null): Early | null =>
     gold15: e.slice(14, 19) as (number | null)[],
   };
 
-export function decode(raw: RawLog): Log {
+const MATCH_BYTES = 35;
+
+/** Reads elsewhere.bin, written by pack() in pipeline/export.py. A site without that file simply has none. */
+export function decodeElsewhere(file: ArrayBuffer | null): Drafted[] {
+  if (!file || file.byteLength % MATCH_BYTES) return [];
+  const view = new DataView(file),
+    bytes = new Uint8Array(file);
+  const { step, kinds } = model;
+  return Array.from({ length: file.byteLength / MATCH_BYTES }, (_, i) => {
+    const at = i * MATCH_BYTES;
+    const champs = (from: number, to: number) =>
+      Array.from(bytes.subarray(at + from, at + to), (c) => (c === 255 ? -1 : c));
+    const pairs = (from: number) => [...bytes.subarray(at + from, at + from + 5)].flatMap((b) => [b >> 4, b & 15]);
+    const seats = champs(5, 15),
+      order = pairs(30),
+      home = bytes[at + 3];
+    return {
+      day: view.getUint16(at, true) / step.day,
+      kind: kinds.elsewhere[bytes[at + 2]] as Kind,
+      home: home === 255 ? -1 : home,
+      over: view.getInt8(at + 4) / step.over,
+      seats,
+      fresh: pairs(15).map((v) => v / step.fresh),
+      earlyBans: champs(20, 26),
+      lateBans: champs(26, 30),
+      picks: order[0] === 15 ? [] : order.map((k) => seats[k]),
+    };
+  });
+}
+
+export function decode(raw: RawLog, elsewhere: Drafted[] = []): Log {
   return {
     champs: raw.champs.map(([name, key, phys, weight, classes], id) => ({
       id,
@@ -175,14 +221,10 @@ export function decode(raw: RawLog): Log {
         seats: [seats(g[8]), seats(g[9])],
         actions: g[10].map((a) => ({ champ: a >> 2, pick: (a & 2) > 0, blue: (a & 1) > 0 })),
         early: [early(g[11]), early(g[12])],
+        drafted: g[13] === 1,
       })),
     })),
-    outside: raw.outside?.map(([minutes, c]) => ({
-      date: minutes * 60_000,
-      seats: [c.slice(0, 5), c.slice(5, 10)],
-      bans: c.slice(10, 20),
-      picks: c.slice(20, 30),
-    })),
+    elsewhere,
   };
 }
 

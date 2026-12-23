@@ -1,14 +1,76 @@
 """Exact Python answers for a handful of real draft moments; web/tests/parity.test.ts must reproduce them."""
 
 import pickle
+from collections import Counter
 
 import backtest as B
 import forecast as F
 import numpy as np
-from export import rival_want
-from state import OUT, WEB, Book, background, load, read_json, series_list, write_json
+from export import rival_want, seats_of
+from state import OUT, WEB, background, load, read_json, series_list, write_json
 
-r6 = lambda a: [round(float(x), 9) for x in np.asarray(a).ravel()]
+
+def numbers(v):
+    return [round(float(x), 9) for x in np.asarray(v).ravel()]
+
+
+def top(v, k=12):
+    return [[int(i), round(float(v[i]), 9)] for i in np.argsort(-v)[:k]]
+
+
+def answers(sn, book, w, curve, d, best_of, won):
+    """Everything both engines should agree on at one moment."""
+    m = d.at
+    P, pull = zip(*(F.forecast_role(sn, w, m, r) for r in range(5)))
+    who = F.softmax_masked(
+        F.who_matrix(sn, m, np.array(pull)) @ w["who"], F.empty_roles(sn.roles(m.ours, m.our_players)) > 0.02
+    )
+    X, legal = F.ban_matrix(sn, w, m, d.before)
+    now, later = rival_want(sn, book, w, curve, d, best_of, won)
+    used = ~m.open.copy()
+    used[[c for _, _, c in d.game["actions"][: d.step]]] = False  # burned in earlier games only
+    before = m._replace(open=~used)
+    fit = None
+    if d.kind == "pick" and d.role is not None:
+        clues, weights = F.what_live(sn, m, d.role), F.pick_weights(w, "live", m.game, m.slot)
+        edges = [F.edge(v, P[d.role], d.champ) for v in (F.fit_of(clues, weights), sn.strength)]
+        fit = [d.role, *numbers(edges)]
+    return dict(
+        game=m.game,
+        step=d.step,
+        kind=d.kind,
+        team=m.us,
+        enemy=m.them,
+        open=numbers(F.empty_roles(sn.roles(m.ours, m.our_players))),
+        live=[top(p) for p in P],
+        pre=[
+            top(
+                F.softmax_masked(
+                    F.what_pre(sn, before, r) @ F.pick_weights(w, "pre", m.game), sn.legal(pid, r, before.open)
+                )
+            )
+            for r, pid in enumerate(m.our_players)
+        ],
+        who=numbers(who),
+        theirs=top(F.team_wish(sn, w, m.flip())),
+        ban=top(F.softmax_masked(X @ w["ban2" if m.slot >= 6 else "ban1"], legal)),
+        ahead=[numbers(start[::7]) for start, _ in F.look_ahead(sn, seats_of(d.game), used, m.game, 5, w)],
+        elo=numbers([book.elo[m.us], book.elo[m.them]]),
+        best_of=best_of,
+        score=[won[m.us], won[m.them]],
+        played=numbers(
+            F.chance_played(
+                (book.elo[m.us] - book.elo[m.them]) / 100, best_of, (won[m.us], won[m.them]), best_of, w["score"]
+            )
+        ),
+        leave_now=top(now),
+        leave_later=top(later),
+        fit=fit,
+        strength=numbers(sn.strength[::9]),
+        abroad=numbers(sn.abroad[::9]),
+        with_first=numbers(sn.drafted_with(3, d.champ, 4)[::9]),
+        into_first=numbers(sn.drafted_into(0, d.champ, 0)[::9]),
+    )
 
 
 def main():
@@ -17,145 +79,18 @@ def main():
     n, profile = len(champs), background(players, champs)
     w = pickle.loads((OUT / "backtest.pkl").read_bytes())["w"]
     curve = read_json(WEB / "src" / "data" / "model.json")["open_curve"]
-    want = {"3000378": [(1, 0), (2, 9), (4, 17)], "2958257": [(3, 13)], "2754338": []}
-    want |= {ss[300]["series_id"]: [(1, 6)], ss[520]["series_id"]: [(2, 15)]}
-    book, out = Book(n, *profile), []
-    for s in ss:
-        if s["series_id"] in want:
-            sn = F.Snapshot(book, s)
-            used, reb, prev, won, best_of = (
-                np.zeros(n, bool),
-                np.zeros(n, bool),
-                {},
-                {t: 0 for t in s["games"][0]["lineup"]},
-                int(s["format"].split("-")[-1]),
-            )
-            for g in s["games"]:
-                teams, first = [g["blue"], g["red"]], g["first_pick"]
-                pids = {t: [g["lineup"][t][r][0] for r in range(5)] for t in teams}
-                gone, picks, slot, bans = used.copy(), {t: [] for t in teams}, 0, {t: [] for t in teams}
-                picked, banned = np.zeros(n, bool), np.zeros(n, bool)
-                for step, (kind, t, c) in enumerate(g["actions"]):
-                    if (g["no"], step) in want[s["series_id"]]:
-                        o = teams[1 - teams.index(t)]
-                        avail = ~gone
-                        post, e_post = F.role_posterior(sn, picks[t], pids[t]), F.role_posterior(sn, picks[o], pids[o])
-                        P = [
-                            F.softmax_masked(
-                                F.what_live(
-                                    sn,
-                                    t,
-                                    pids[t][r],
-                                    r,
-                                    avail,
-                                    reb,
-                                    slot,
-                                    picks[t],
-                                    picks[o],
-                                    F.likely_laner(e_post, picks[o], r),
-                                )
-                                @ F.pick_weights(w, "live", g["no"], slot),
-                                sn.legal(pids[t][r], r, avail),
-                            )
-                            for r in range(5)
-                        ]
-                        role = g["role_of"].get((t, c))
-                        fit = None
-                        if kind == "pick" and role is not None:
-                            laner = F.likely_laner(e_post, picks[o], role)
-                            X = F.what_live(sn, t, pids[t][role], role, avail, reb, slot, picks[t], picks[o], laner)
-                            fit = [role, F.fit_edge(X, F.pick_weights(w, "live", g["no"], slot), P[role], c)]
-                        pre = [
-                            F.softmax_masked(
-                                F.what_pre(sn, pids[t][r], r, ~used, reb) @ F.pick_weights(w, "pre", g["no"]),
-                                sn.legal(pids[t][r], r, ~used),
-                            )
-                            for r in range(5)
-                        ]
-                        who = F.who_matrix(sn, t, slot, e_post, np.log(np.max(P, 1) + 1e-3)) @ w["who"]
-                        theirs, mine = (
-                            B.team_wish(
-                                sn, w, o, pids[o], avail, reb, slot, picks[o], picks[t], pids[t], g["no"], first == o
-                            ),
-                            B.team_wish(
-                                sn, w, t, pids[t], avail, reb, slot, picks[t], picks[o], pids[o], g["no"], first == t
-                            ),
-                        )
-                        bm = F.ban_matrix(sn, t, o, theirs, mine, np.isin(np.arange(n), prev.get(t, [])), avail)
-                        now, later = rival_want(
-                            sn,
-                            book,
-                            w,
-                            curve,
-                            teams,
-                            pids,
-                            picks,
-                            used,
-                            picked,
-                            banned,
-                            reb,
-                            slot,
-                            g["no"],
-                            best_of,
-                            won,
-                            t,
-                            o,
-                            first == o,
-                        )
-                        played = F.chance_played(
-                            (book.elo[t] - book.elo[o]) / 100, best_of, (won[t], won[o]), best_of, w["score"]
-                        )
-                        top = lambda v: [[int(i), round(float(v[i]), 9)] for i in np.argsort(-v)[:12]]
-                        out.append(
-                            dict(
-                                series=s["series_id"],
-                                game=g["no"],
-                                step=step,
-                                kind=kind,
-                                team=t,
-                                enemy=o,
-                                open=r6(post.sum(0) if len(post) else np.zeros(5)),
-                                live=[top(p) for p in P],
-                                pre=[top(p) for p in pre],
-                                who=r6(who),
-                                ahead=[
-                                    [
-                                        round(float(v), 9)
-                                        for v in F.look_ahead(
-                                            sn, [(pids[x][r], r) for r in range(5) for x in teams], used, g["no"], 5, w
-                                        )[k][0][::7]
-                                    ]
-                                    for k in range(5 - g["no"] + 1)
-                                ],
-                                theirs=top(theirs),
-                                ban1=top(F.softmax_masked(bm @ w["ban1"], avail)),
-                                ban2=top(F.softmax_masked(bm @ w["ban2"], avail)),
-                                elo=[book.elo[t], book.elo[o]],
-                                best_of=best_of,
-                                score=[won[t], won[o]],
-                                played=r6(played),
-                                leave_now=top(now),
-                                leave_later=top(later),
-                                fit=fit,
-                                form=r6(sn.form[[c]]),
-                                syn=r6(sn.syn[c, :5]),
-                            )
-                        )
-                    if kind == "pick":
-                        picks[t].append(c)
-                        slot += 1
-                    else:
-                        bans[t].append(c)
-                    gone[c] = True
-                    (picked if kind == "pick" else banned)[c] = True
-                won[g["winner"]] += 1
-                for t in teams:
-                    prev[t] = prev.get(t, []) + bans[t]
-                    for r in range(5):
-                        used[g["lineup"][t][r][2]] = True
-                    for c in bans[t]:
-                        reb[c] = True
-        book.write(s)
+    # (game, step): bans and picks early and late in a draft, first and last games, both seasons, four leagues.
+    want = {"3000378": [(1, 0), (2, 9), (4, 17)], "2958257": [(3, 13)]}
+    want |= {ss[300]["series_id"]: [(1, 6), (2, 14)], ss[520]["series_id"]: [(2, 15)]}
+    out = []
+    for s, sn, book in B.snapshots(ss, n, profile):
+        if s["series_id"] not in want:
+            continue
+        won, winners = Counter(), {g["no"]: g["winner"] for g in s["games"]}
+        for d in F.decisions(s, n):
+            if (d.at.game, d.step) in want[s["series_id"]]:
+                won = Counter(t for no, t in winners.items() if no < d.at.game)
+                out.append(dict(series=s["series_id"]) | answers(sn, book, w, curve, d, s["best_of"], won))
     write_json(WEB / "tests" / "golden.json", out)
     print(len(out), "golden states")
 

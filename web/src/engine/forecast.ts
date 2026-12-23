@@ -4,7 +4,7 @@
  * Every forecast is a softmax over a sum of named clues, which is what lets the app say why.
  */
 import model from "../data/model.json";
-import { type Book, phaseOf } from "./book";
+import { type Book, isLate, phaseOf, type Tally } from "./book";
 import { ROLE_IDS, type Role } from "./log";
 
 export type LiveClue = keyof (typeof model.what_live)[0][0];
@@ -22,7 +22,7 @@ const lateIn = (game: number) => (game >= model.late_from ? 1 : 0);
 
 /**
  * What teams look at changes as options run out. Within a draft, popularity counts most for the first three picks and
- * fit with the team most for the last four. From Game 3 the obvious champions are burned and popularity fades for good.
+ * the lane most in the middle. From Game 3 the obvious champions are burned and popularity fades for good.
  */
 export const liveWeights = (game: number, slot: number): Record<LiveClue, number> =>
   model.what_live[lateIn(game)][phaseOf(slot)];
@@ -63,6 +63,8 @@ export interface Habit {
   recent: number;
   /** What players with a similar pool use. */
   alike: Vec;
+  /** His recent results on each champion: 0 is even or unknown, 0.5 would be winning everything. */
+  winning: Vec;
 }
 
 export interface Team {
@@ -86,20 +88,33 @@ export interface Moment {
   theirs: number[];
 }
 
+const clamp = (v: number) => Math.min(1, Math.max(0, v));
+const add = (to: Vec, v: Vec, k = 1) => {
+  for (let i = 0; i < to.length; i++) to[i] += k * v[i];
+};
+
 export class Forecaster {
   readonly n: number;
   readonly meta: Vec[];
   readonly metaFast: Vec[];
-  readonly league: Vec[];
-  readonly leagueFast: Vec[];
-  readonly presence: Vec;
-  readonly banRate: Vec;
+  readonly home: Vec[];
+  /** Share of recent games in this league in which a champion was picked, or banned before the first pick. */
+  readonly contested: Vec;
+  /** Where a champion is played: the share of its own games that each role has. */
   readonly fillShare: Vec[];
-  readonly form: Vec;
+  /** What a role plays: the share of its recent picks, in every league, that went to each champion. */
+  readonly roleShare: Vec[];
+  /** Wins per game beyond what the teams' strength promised: in every league, and among the best. */
+  readonly strength: Vec;
+  readonly abroad: Vec;
   readonly phys: Vec;
   readonly weight: Vec;
+  private readonly banRate: [Vec, Vec];
+  private readonly worldBan: Vec;
   private readonly timing: Vec;
   private readonly habits = new Map<string, Habit>();
+  private readonly pulls = new Map<number, Vec>();
+  private readonly seatings = new Map<string, number[][]>();
   private readonly similar: { users: Vec[]; norm: Vec }[] = [];
 
   constructor(readonly book: Book) {
@@ -107,15 +122,18 @@ export class Forecaster {
     this.n = n;
     this.meta = book.meta.map(share);
     this.metaFast = book.metaFast.map(share);
-    this.league = book.league.map(share);
-    this.leagueFast = book.leagueFast.map(share);
-    const games = Math.max(book.recentGames + 1e-9, 1);
-    this.presence = book.presence.map((v) => Math.min(1, v / games));
-    this.banRate = book.banned.map((v) => Math.min(1, v / games));
+    this.home = book.home.map(share);
+    this.contested = this.rate("wanted");
+    this.banRate = [this.rate("earlyBan"), this.rate("lateBan")];
+    this.worldBan = book.everywhere.earlyBan.map((v) => Math.min(1, v / (book.everywhere.games + 1e-9)));
+    this.roleShare = book.fill.map(share);
     this.fillShare = book.fill.map((row) =>
       row.map((v, c) => (v + 1e-6) / (ROLE_IDS.reduce<number>((s, r) => s + book.fill[r][c], 0) + 5e-6)),
     );
-    this.form = book.formOver.map((v, c) => v / (book.formGames[c] + 20));
+    // 20 games of doubt keep a lucky week from looking like strength.
+    const beyond = ([over, games]: [Vec, Vec]) => over.map((v, c) => v / (games[c] + 20));
+    this.strength = beyond(book.strength);
+    this.abroad = beyond(book.abroad);
     this.phys = Float64Array.from(log.champs, (c) => c.phys);
     this.weight = Float64Array.from(log.champs, (c) => c.weight);
     const all = share(book.timingAll);
@@ -142,6 +160,14 @@ export class Forecaster {
     }
   }
 
+  /** Share of recent games at home in which something happened to a champion; the world fills in for a quiet league. */
+  private rate(what: Exclude<keyof Tally, "games">): Vec {
+    const { atHome, everywhere } = this.book;
+    return atHome[what].map((v, c) =>
+      Math.min(1, (v + (2 * everywhere[what][c]) / (everywhere.games + 1e-9)) / (atHome.games + 2)),
+    );
+  }
+
   habit(pid: string, r: Role): Habit {
     const key = pid + r;
     const known = this.habits.get(key);
@@ -149,7 +175,8 @@ export class Forecaster {
     const { n, book } = this;
     const none = new Float64Array(n);
     const own = book.own.get(pid) ?? none,
-      slow = book.slow.get(pid) ?? none;
+      slow = book.slow.get(pid) ?? none,
+      [won, games] = book.lately.map((m) => m.get(pid) ?? none);
     const recent = sum(own),
       total = sum(slow) + 1;
     const taste = slow.map((v) => v / total);
@@ -172,46 +199,53 @@ export class Forecaster {
       wins: book.wins.get(pid) ?? none,
       recent,
       alike: share(alike),
+      winning: won.map((v, c) => (v + 2) / (games[c] + 4) - 0.5),
     };
     this.habits.set(key, h);
     return h;
   }
 
-  /** log(seen together / expected by chance), pulled towards 0 when games are few. */
-  private lift(joint: Vec, a: number, b: number): number {
-    const g = this.book.slowGames + 1e-9;
-    const k = 6 / g;
-    const expect = (this.book.picked[a] / g) * (this.book.picked[b] / g) * 0.5;
-    return Math.log((joint[a * this.n + b] / g + k) / (expect + k));
+  /**
+   * How much every champion in role `r` is drawn to `champ`: log(seen in one draft / expected by chance), pulled
+   * towards 0 when games are few. `champ` plays role `q` on the same team, or on the other one.
+   */
+  private pull(team: "same" | "other", r: number, champ: number, q: number): Vec {
+    const key = ((r * 5 + q) * this.n + champ) * 2 + (team === "same" ? 0 : 1);
+    let v = this.pulls.get(key);
+    if (!v) {
+      const { book, n } = this;
+      const joint = team === "same" ? book.together : book.against;
+      const from = book.cell(r, 0, q, champ),
+        other = book.seated[q][champ] / (2 * book.paired + 1e-9),
+        mine = book.seated[r];
+      v = new Float64Array(n);
+      for (let c = 0; c < n; c++) v[c] = Math.log((joint[from + c] + model.few) / (mine[c] * other + model.few));
+      this.pulls.set(key, v);
+    }
+    return v;
   }
-  synergy(a: number, b: number): number {
-    return this.lift(this.book.pair, a, b);
+  /** Champions of role `r` that pros draft with `champ` in role `q`. */
+  draftedWith(r: number, champ: number, q: number): Vec {
+    return this.pull("same", r, champ, q);
   }
-  versus(a: number, b: number): number {
-    return this.lift(this.book.versus, a, b);
-  }
-  private laneTotals: { per: Vec; all: number }[] = [];
-  laneAnswer(r: Role, c: number, enemy: number): number {
-    const lane = this.book.lane[r],
-      { n } = this;
-    const t = (this.laneTotals[r] ??= (() => {
-      const per = new Float64Array(n);
-      for (let a = 0; a < n; a++) for (let b = 0; b < n; b++) per[a] += lane[a * n + b];
-      return { per, all: sum(per) + 1e-9 };
-    })());
-    return Math.log((lane[c * n + enemy] + 1.5) / ((t.per[c] * t.per[enemy]) / t.all + 1.5));
+  /** Champions of role `r` that pros draft into `champ` in role `q`. With q === r that is the lane opponent. */
+  draftedInto(r: number, champ: number, q: number): Vec {
+    return this.pull("other", r, champ, q);
   }
 
   /** Bans that opponents aimed at a team, per champion, and the recent games they come from. */
-  private aimedAt(team: string): { bans: Vec; games: number } {
-    return { bans: this.book.bansAt.get(team) ?? new Float64Array(this.n), games: this.book.teamGames.get(team) ?? 0 };
+  private aimedAt(team: string, late: 0 | 1): { bans: Vec; games: number } {
+    return {
+      bans: this.book.bansAt[late].get(team) ?? new Float64Array(this.n),
+      games: this.book.teamGames.get(team) ?? 0,
+    };
   }
   /**
-   * How often opponents ban each champion against this team, for champions this player has shown on stage. A pick that
-   * is always banned never shows up in a player's record: the bans are the only trace it leaves.
+   * How often opponents open with a ban on each champion against this team, for champions this player has shown on
+   * stage. A pick that is always banned never shows up in a player's record: the bans are the only trace it leaves.
    */
   targeted(team: string, pid: string): Vec {
-    const { bans, games } = this.aimedAt(team);
+    const { bans, games } = this.aimedAt(team, 0);
     const slow = this.book.slow.get(pid);
     return bans.map((v, c) => (slow && slow[c] > 0.3 ? v / (games + 2) : 0));
   }
@@ -229,9 +263,9 @@ export class Forecaster {
       m = model.mix;
     const own = renorm(h.own, open),
       meta = renorm(this.meta[r], open),
-      league = renorm(this.league[r], open),
+      home = renorm(this.home[r], open),
       alike = renorm(h.alike, open);
-    return own.map((v, c) => m.own * v + m.meta * meta[c] + m.league * league[c] + m.alike * alike[c]);
+    return own.map((v, c) => m.own * v + m.meta * meta[c] + m.home * home[c] + m.alike * alike[c]);
   }
 
   /** Before a game starts: what this player is likely to end up on, given the champions already burned. */
@@ -239,16 +273,15 @@ export class Forecaster {
     const w = preWeights(game);
     const pool = this.pool(pid, r, open),
       hot = renorm(this.metaFast[r], open),
-      hotLeague = renorm(this.leagueFast[r], open);
-    const { played } = this.habit(pid, r);
+      { winning } = this.habit(pid, r);
     const u = pool.map(
       (v, c) =>
         w.pool * Math.log(v + 0.002) +
         w.hot * Math.log(hot[c] + 0.002) +
-        w.hot_league * Math.log(hotLeague[c] + 0.002) +
-        w.contested * Math.log(this.presence[c] + 0.02) +
-        (played[c] === 0 ? w.never : 0) +
-        (rebanned[c] ? w.rebanned : 0),
+        w.contested * Math.log(this.contested[c] + 0.02) +
+        (rebanned[c] ? w.rebanned : 0) +
+        w.winning * winning[c] +
+        w.abroad * this.abroad[c],
     );
     return softmax(u, this.legal(pid, r, open));
   }
@@ -262,45 +295,74 @@ export class Forecaster {
     return w ? picks.reduce((s, c) => s + this.weight[c] * this.phys[c], 0) / w : 0.55;
   }
 
+  /** Chance that each role still has to be picked. */
+  empty(picks: number[], team: Team): number[] {
+    const roles = this.roles(picks, team);
+    return ROLE_IDS.map((r) => clamp(1 - roles.reduce((s, row) => s + row[r], 0)));
+  }
+
   /** The clues behind a live forecast for one role, one array per clue. */
-  clues(m: Moment, r: Role, laner: number | null): Record<LiveClue, Vec> {
-    const pid = m.us.pids[r];
-    const hot = renorm(this.metaFast[r], m.open);
-    const lean = this.damageLean(m.ours);
-    const over = (list: number[], f: (a: number, b: number) => number) =>
-      Float64Array.from({ length: this.n }, (_, c) =>
-        list.length ? list.reduce((s, x) => s + f.call(this, c, x), 0) / list.length : 0,
-      );
-    const ph = phaseOf(m.slot);
+  clues(m: Moment, r: Role): Record<LiveClue, Vec> {
+    const { n } = this,
+      pid = m.us.pids[r];
+    const hot = renorm(this.metaFast[r], m.open),
+      lean = this.damageLean(m.ours),
+      ph = phaseOf(m.slot);
+    // A pick can also take something away from the other side, until their laner is locked in.
+    const theyNeed = this.empty(m.theirs, m.them)[r];
+    const none = () => new Float64Array(n);
+    const synergy = none(),
+      partner = none(),
+      versus = none(),
+      lane = none();
+    this.roles(m.ours, m.us).forEach((row, i) => {
+      const rest = row.reduce((s, v, q) => (q === r ? s : s + v), 1e-9);
+      row.forEach((v, q) => {
+        // Bot and support share a lane.
+        if (q !== r && v > 0) add(r + q === 7 ? partner : synergy, this.draftedWith(r, m.ours[i], q), v / rest);
+      });
+    });
+    this.roles(m.theirs, m.them).forEach((row, i) =>
+      row.forEach((v, q) => add(q === r ? lane : versus, this.draftedInto(r, m.theirs[i], q), v)),
+    );
     return {
       pool: this.pool(pid, r, m.open).map((v) => Math.log(v + 0.002)),
       hot: hot.map((v) => Math.log(v + 0.002)),
-      contested: this.presence.map((v) => Math.log(v + 0.02)),
+      contested: this.contested.map((v) => Math.log(v + 0.02)),
       rebanned: Float64Array.from(m.rebanned),
-      synergy: over(m.ours, this.synergy),
-      versus: over(m.theirs, this.versus),
-      timing: Float64Array.from({ length: this.n }, (_, c) => this.timing[c * 3 + ph]),
-      lane: Float64Array.from({ length: this.n }, (_, c) => (laner === null ? 0 : this.laneAnswer(r, c, laner))),
-      balance: this.phys.map((p, c) => -lean * (p - 0.55) * this.weight[c] * 100),
+      winning: this.habit(pid, r).winning,
+      abroad: this.abroad,
+      wanted: this.pool(m.them.pids[r], r, m.open).map((v) => Math.log(v + 0.002) * theyNeed),
       targeted: this.targeted(m.us.id, pid),
+      synergy,
+      partner,
+      versus,
+      lane,
+      timing: Float64Array.from({ length: n }, (_, c) => this.timing[c * 3 + ph]),
+      balance: this.phys.map((p, c) => -lean * (p - 0.55) * this.weight[c] * 100),
     };
   }
 
-  live(m: Moment, r: Role, enemyRoles: number[][]): { p: Vec; clues: Record<LiveClue, Vec> } {
-    const clues = this.clues(m, r, likelyLaner(enemyRoles, m.theirs, r));
+  /** If this role is picked now: the chance of every champion, how strongly the best of them pull, and why. */
+  live(m: Moment, r: Role): Live {
+    const clues = this.clues(m, r);
     const u = new Float64Array(this.n),
       weights = liveWeights(m.game, m.slot);
-    for (const k of LIVE) {
-      const w = weights[k],
-        x = clues[k];
-      for (let c = 0; c < this.n; c++) u[c] += w * x[c];
-    }
-    return { p: softmax(u, this.legal(m.us.pids[r], r, m.open)), clues };
+    for (const k of LIVE) add(u, clues[k], weights[k]);
+    const legal = this.legal(m.us.pids[r], r, m.open);
+    let top = -Infinity;
+    for (let c = 0; c < this.n; c++) if (legal[c] && u[c] > top) top = u[c];
+    let all = 0;
+    for (let c = 0; c < this.n; c++) if (legal[c]) all += Math.exp(u[c] - top);
+    return { p: softmax(u, legal), pull: top === -Infinity ? -50 : top + Math.log(all), clues };
   }
 
   /** P(champion i plays role r) from the champions and players alone, so flex picks stay ambiguous like on stage. */
   roles(picks: number[], team: Team): number[][] {
     if (!picks.length) return [];
+    const key = `${picks.join()}/${team.pids.join()}`;
+    const known = this.seatings.get(key);
+    if (known) return known;
     const w = picks.map((c) =>
       ROLE_IDS.map((r) => this.fillShare[r][c] + 0.6 * this.habit(team.pids[r], r).own[c] + 1e-4),
     );
@@ -323,15 +385,16 @@ export class Forecaster {
       }
     };
     walk(0, 1);
-    return post.map((row) => row.map((v) => v / total));
+    const out = post.map((row) => row.map((v) => v / total));
+    this.seatings.set(key, out);
+    return out;
   }
 
   /** The next pick: which role, which champion, and the clues behind it. */
   next(m: Moment): Next {
-    const mine = this.roles(m.ours, m.us),
+    const openRole = this.empty(m.ours, m.us),
       enemy = this.roles(m.theirs, m.them);
-    const openRole = ROLE_IDS.map((r) => Math.min(1, Math.max(0, 1 - mine.reduce((s, row) => s + row[r], 0))));
-    const by = ROLE_IDS.map((r) => this.live(m, r, enemy));
+    const by = ROLE_IDS.map((r) => this.live(m, r));
     const slot = Math.min(m.slot, 9);
     const prior = share(this.book.order[slot].map((v) => v + 0.5));
     const habit = this.book.teamOrder.get(m.us.id)?.slice(slot * 5, slot * 5 + 5) ?? new Float64Array(5);
@@ -343,7 +406,7 @@ export class Forecaster {
         w.order * Math.log(prior[r] + 0.01) +
         w.order_team * Math.log((habit[r] + 3 * prior[r]) / (seen + 3) + 0.01) +
         w.answer * enemy.reduce((s, row) => s + row[r], 0) +
-        w.quality * Math.log(Math.max(...by[r].p) + 1e-3),
+        w.pull * by[r].pull,
     );
     const q = softmax(
       u,
@@ -351,66 +414,83 @@ export class Forecaster {
     ).map((v, r) => v * openRole[r]);
     const role = share(q);
     const p = new Float64Array(this.n);
-    for (const r of ROLE_IDS) for (let c = 0; c < this.n; c++) p[c] += role[r] * by[r].p[c];
+    for (const r of ROLE_IDS) add(p, by[r].p, role[r]);
     return { p, role: Array.from(role), openRole, by };
   }
 
   /** What one role ends up on, averaged over the picks the team still has to make: early picks look for other things. */
-  eventually(m: Moment, r: Role, enemyRoles: number[][]): Vec {
+  eventually(m: Moment, r: Role): Vec {
     const left = picksLeft(m.first, m.slot);
     if (!left.length) left.push(2);
     const out = new Float64Array(this.n);
-    for (const phase of new Set(left)) {
-      const { p } = this.live({ ...m, slot: 3 * phase }, r, enemyRoles);
-      const share = left.filter((v) => v === phase).length / left.length;
-      for (let c = 0; c < this.n; c++) out[c] += share * p[c];
-    }
+    for (const phase of new Set(left))
+      add(out, this.live({ ...m, slot: 3 * phase }, r).p, left.filter((v) => v === phase).length / left.length);
     return out;
   }
 
   /** Chance the team wants each champion at some point in this draft if nobody interferes. */
   wish(m: Moment): Vec {
-    const mine = this.roles(m.ours, m.us),
-      enemy = this.roles(m.theirs, m.them);
+    const isOpen = this.empty(m.ours, m.us);
     const miss = new Float64Array(this.n).fill(1);
     for (const r of ROLE_IDS) {
-      const isOpen = Math.min(1, Math.max(0, 1 - mine.reduce((s, row) => s + row[r], 0)));
-      if (isOpen < 0.02) continue;
-      const p = this.eventually(m, r, enemy);
-      for (let c = 0; c < this.n; c++) miss[c] *= 1 - isOpen * p[c];
+      if (isOpen[r] < 0.02) continue;
+      const p = this.eventually(m, r);
+      for (let c = 0; c < this.n; c++) miss[c] *= 1 - isOpen[r] * p[c];
     }
     return miss.map((v) => 1 - v);
   }
 
-  /** Which champion a team bans next. `m` is seen from the banning team. */
-  ban(m: Moment, bannedBefore: Mask, secondPhase: boolean): Vec {
+  /**
+   * Which champion a team bans next. `m` is seen from the banning team. The first three bans are made blind: they answer
+   * the last game, the meta and the players. The last two are read off the board, so they have weights of their own.
+   */
+  ban(m: Moment, bannedBefore: Mask): Vec {
+    const { n } = this,
+      late = isLate(m.slot);
     const theirs = this.wish(flip(m)),
       mine = this.wish(m);
-    const w = secondPhase ? model.ban2 : model.ban1;
-    const habit = this.book.teamBans.get(m.us.id) ?? new Float64Array(this.n);
-    const seen = sum(habit),
-      hab = renorm(habit, m.open);
-    const { bans, games } = this.aimedAt(m.them.id);
+    const w = late ? model.ban2 : model.ban1;
+    const isOpen = this.empty(m.theirs, m.them),
+      habits = ROLE_IDS.map((r) => this.habit(m.them.pids[r], r));
+    const ofOpen = (f: (r: Role) => number) => Math.max(...ROLE_IDS.map((r) => f(r) * isOpen[r]));
+    const usual = this.book.teamBans[late].get(m.us.id) ?? new Float64Array(n);
+    const seen = sum(usual),
+      used = renorm(usual, m.open);
+    const { bans, games } = this.aimedAt(m.them.id, late),
+      rate = this.banRate[late];
     const u = theirs.map(
       (v, c) =>
-        w.their_pick * Math.log(v + 0.003) +
-        w.ban_meta * Math.log(this.banRate[c] + 0.01) +
-        w.ban_habit * Math.log(hab[c] * (seen / (seen + 10)) + 0.003) +
+        w.their_pick * Math.log(v + 0.0003) +
+        w.their_roles * ROLE_IDS.reduce<number>((s, r) => s + this.fillShare[r][c] * isOpen[r], 0) +
+        w.their_comfort * Math.log(ofOpen((r) => habits[r].own[c]) + 0.01) +
+        w.their_winning * ofOpen((r) => habits[r].winning[c]) +
+        w.aimed * Math.log((bans[c] + 4 * rate[c]) / (games + 4) + 0.01) +
         (bannedBefore[c] ? w.ban_repeat : 0) +
-        w.own_pick * Math.log(mine[c] + 0.003) +
-        w.contested * Math.log(this.presence[c] + 0.02) +
-        w.form * this.form[c] * 10 +
-        w.aimed * Math.log((bans[c] + 4 * this.banRate[c]) / (games + 4) + 0.01),
+        w.ban_meta * Math.log(this.worldBan[c] + 0.01) +
+        w.ban_habit * Math.log(used[c] * (seen / (seen + 10)) + 0.003) +
+        w.contested * Math.log(this.contested[c] + 0.02) +
+        w.abroad * this.abroad[c] +
+        w.own_pick * Math.log(mine[c] + 0.003),
     );
-    return softmax(u, m.open);
+    return softmax(
+      u,
+      m.open.map((o, c) => (o && this.contested[c] + theirs[c] > 0.0005 ? 1 : 0)),
+    );
   }
+}
+
+/** One role, if it is picked now. */
+export interface Live {
+  p: Vec;
+  pull: number;
+  clues: Record<LiveClue, Vec>;
 }
 
 export interface Next {
   p: Vec;
   role: number[];
   openRole: number[];
-  by: { p: Vec; clues: Record<LiveClue, Vec> }[];
+  by: Live[];
 }
 
 /** The same moment, seen from the other team. */

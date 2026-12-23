@@ -57,7 +57,7 @@ export function Sheet() {
   ].sort((a, b) => name(a).localeCompare(name(b)));
 
   /** A face with its name, or just a number when the camera is around. */
-  const face = (c: number, size: number, under?: string, best = false) => (
+  const face = (c: number, size: number, under?: string, best = false, why?: string) => (
     <span className="face" key={c}>
       {safe ? (
         <strong style={{ ["--s" as string]: `${size}px` }}>{code.get(c)}</strong>
@@ -66,6 +66,7 @@ export function Sheet() {
       )}
       <span>
         {!safe && <b>{name(c)}</b>} {under && <small>{under}</small>}
+        {!safe && why && <small className="why">{why}</small>}
       </span>
     </span>
   );
@@ -108,7 +109,7 @@ export function Sheet() {
           <h2>
             Ban <small>chance they pick it if it's open</small>
           </h2>
-          <div className="faces">{bans.map((b) => face(b.champ, 64, pct(b.chance)))}</div>
+          <div className="faces bans">{bans.map((b) => face(b.champ, 64, pct(b.chance), false, b.why[0]))}</div>
         </section>
         <section>
           <h2>

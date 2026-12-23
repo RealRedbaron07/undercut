@@ -20,7 +20,7 @@ export function Draft() {
   const step = g.steps.length;
   const turn: Who | null = isDone(g) ? null : actor(g, step);
   const picking = turn !== null && STEPS[step].pick;
-  const { script, onScript } = useScript();
+  const { script, onScript, lost } = useScript();
   useOpponent(turn, picking);
   const ours = turn === "us" && picking;
   const table = useTable();
@@ -60,6 +60,12 @@ export function Draft() {
         <div className="desk">
           <Edge />
           {script && !state.bot && <Replay script={script} onScript={onScript} />}
+          {lost && !state.bot && step === 0 && (
+            <p className="vod">
+              <span className="vod-tag">VOD</span> No draft order in the feed for this game, so there is nothing to
+              replay.
+            </p>
+          )}
           {turn ? (
             <>
               <Advice turn={turn} picking={picking} best={best} />
@@ -141,7 +147,7 @@ function useOpponent(turn: Who | null, picking: boolean) {
   const step = state.now.steps.length;
   useEffect(() => {
     if (!state.bot || turn !== "them") return;
-    const p = picking ? f.next(moments.them).p : f.ban(moments.them, rules.bannedBy.them, step >= 12);
+    const p = picking ? f.next(moments.them).p : f.ban(moments.them, rules.bannedBy.them);
     const best = topOf(p, 8);
     let left = Math.random() * best.reduce((s, c) => s + p[c], 0);
     const champ = best.find((c) => (left -= p[c]) <= 0) ?? best[0];

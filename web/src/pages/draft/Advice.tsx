@@ -97,10 +97,9 @@ function TheirPick() {
 }
 
 function TheirBan() {
-  const { state, world, rules, moments, short, player } = useDesk();
+  const { world, rules, moments, short, player } = useDesk();
   const { f, us, them } = world;
-  const second = state.now.steps.length >= 12;
-  const p = useMemo(() => f.ban(moments.them, rules.bannedBy.them, second), [f, moments, rules, second]);
+  const p = useMemo(() => f.ban(moments.them, rules.bannedBy.them), [f, moments, rules]);
   return (
     <Hand title={`${short(them.id)} are looking to ban`}>
       {topOf(p, SHOWN).map((champ) => {
@@ -123,6 +122,9 @@ function OurBan() {
     <Hand title={`Leave it open and ${short(them.id)} take it`}>
       {list.map((b) => (
         <Card key={b.champ} champ={b.champ} role={b.role} tone="them" figure={pct(b.chance)}>
+          {b.why.map((w) => (
+            <Tag key={w}>{w}</Tag>
+          ))}
           <span className="then" title={`Ban it and they go to ${b.instead.map(name).join(" or ")}`}>
             If banned
             {b.instead.map((c) => (

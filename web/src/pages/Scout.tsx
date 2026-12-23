@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
-import { banHabits, earlyGame, heat, movement, type Objective, unusual } from "../engine/early";
+import { type BanRow, banHabits, earlyGame, heat, movement, type Objective, unusual } from "../engine/early";
 import { ROLE_IDS } from "../engine/log";
 import { END, type Mover, type Paths, START } from "../engine/paths";
+import { type Measure, type Ranked, ratings } from "../engine/players";
 import { type Habit, habits } from "../engine/scout";
 import { useDesk } from "../state";
 import { pct, Switch } from "../ui/bits";
@@ -33,11 +34,11 @@ export function Scout() {
         <Movement />
         <div className="scout-side">
           <Tells />
-          <Lanes />
           <Firsts />
           <Bans />
         </div>
       </div>
+      <HeadToHead />
     </>
   );
 }
@@ -203,41 +204,6 @@ function Tells() {
   );
 }
 
-/** Who wins lane: gold at 15 minutes, one bar per player. */
-function Lanes() {
-  const { world, player } = useDesk();
-  const { f, history, them } = world;
-  const early = useMemo(() => earlyGame(f, history, them.id, them.pids), [f, history, them]);
-  const top = Math.max(400, ...early.gold.map(Math.abs));
-  return (
-    <section className="lanes">
-      <h2>Gold at 15</h2>
-      <ul>
-        {ROLE_IDS.map((r) => {
-          const v = early.gold[r];
-          const width = (50 * Math.abs(v)) / top;
-          return (
-            <li key={r}>
-              <RoleIcon role={r} size={20} />
-              <span>{player(them.pids[r])}</span>
-              <span className="swing">
-                <i
-                  data-up={v >= 0 || undefined}
-                  style={{ width: `${width}%`, left: v >= 0 ? "50%" : `${50 - width}%` }}
-                />
-              </span>
-              <b>
-                {v >= 0 ? "+" : "−"}
-                {Math.round(Math.abs(v) / 10) * 10}
-              </b>
-            </li>
-          );
-        })}
-      </ul>
-    </section>
-  );
-}
-
 const FIRSTS: { id: Objective; text: string }[] = [
   { id: "grubs", text: "Grubs" },
   { id: "dragon", text: "Drake" },
@@ -278,34 +244,150 @@ function Firsts() {
   );
 }
 
+/** Who they ban: the three they come with, and the two they make against the draft in front of them. */
 function Bans() {
-  const { world, short, show, name } = useDesk();
-  const { f, history, them, us, log } = world;
-  const bans = useMemo(() => banHabits(f, history, them.id, us.id, 7), [f, history, them.id, us.id]);
+  const { world, short } = useDesk();
+  const { f, history, them, us } = world;
+  const bans = useMemo(() => banHabits(f, history, them.id, us.id), [f, history, them.id, us.id]);
   return (
     <section className="ban-habits">
       <h2>Bans {bans.versusUs ? `v ${short(us.id)}` : ""}</h2>
+      <div>
+        <BanRows title="First three" rows={bans.opening} of={bans.of} />
+        <BanRows title="Last two" rows={bans.closing} of={bans.of} />
+      </div>
+    </section>
+  );
+}
+
+function BanRows({ title, rows, of }: { title: string; rows: BanRow[]; of: number }) {
+  const { world, short, show, name } = useDesk();
+  return (
+    <section>
+      <h3>{title}</h3>
       <ul>
-        {bans.rows.map(({ champ, games }) => (
+        {rows.map(({ champ, games }) => (
           <li key={champ}>
             <button
               type="button"
               onClick={() =>
                 show({
-                  title: `${short(them.id)} banned ${name(champ)}`,
+                  title: `${short(world.them.id)} banned ${name(champ)}`,
                   lines: games.map((x) => ({ series: x.series, gameNo: x.game.no })),
                 })
               }
             >
-              <Champ champ={log.champs[champ]} size={52} />
+              <Champ champ={world.log.champs[champ]} size={48} />
               <b>
                 {games.length}
-                <small>/{bans.of}</small>
+                <small>/{of}</small>
               </b>
             </button>
           </li>
         ))}
       </ul>
     </section>
+  );
+}
+
+const TUGS: { id: Measure; title: string; hint: string; show: (v: number) => string }[] = [
+  {
+    id: "gold",
+    title: "Gold at 15",
+    hint: "Average gold lead over his lane opponent at 15 minutes",
+    show: (v) => `${v < 0 ? "−" : "+"}${Math.round(Math.abs(v) / 10) * 10}`,
+  },
+  {
+    id: "bans",
+    title: "Opening bans per game",
+    hint: "First three bans that take away a champion he plays",
+    show: (v) => v.toFixed(2),
+  },
+  {
+    id: "pool",
+    title: "Champions in 20 games",
+    hint: "Different champions he brings in 20 games",
+    show: (v) => v.toFixed(1),
+  },
+];
+const nth = (n: number) => `${n}${["th", "st", "nd", "rd"][n % 100 > 10 && n % 100 < 14 ? 0 : n % 10] ?? "th"}`;
+
+/** Both line-ups, role by role, each player ranked against everyone who plays his role in the league. */
+function HeadToHead() {
+  const { world, short, player } = useDesk();
+  const { f, history, us, them, log } = world;
+  const league = f.book.leagueId;
+  const rated = useMemo(() => ratings(f.book, history, league), [f, history, league]);
+  return (
+    <section className="heads">
+      <h2>
+        Head to head <small>rank among {log.leagues[league]} players in his role</small>
+      </h2>
+      <div className="heads-table" role="table" aria-label="Players compared">
+        <div role="row" className="heads-top">
+          <b role="columnheader" data-who="us">
+            {short(us.id)}
+          </b>
+          {TUGS.map((t) => (
+            <span role="columnheader" key={t.id} title={t.hint}>
+              {t.title}
+            </span>
+          ))}
+          <b role="columnheader" data-who="them">
+            {short(them.id)}
+          </b>
+        </div>
+        {ROLE_IDS.map((r) => {
+          const pair = { us: rated.get(us.pids[r]), them: rated.get(them.pids[r]) };
+          return (
+            <div role="row" key={r}>
+              <b role="rowheader" data-who="us">
+                {player(us.pids[r])} <RoleIcon role={r} size={20} />
+              </b>
+              {TUGS.map((t) => (
+                <Tug key={t.id} title={t.title} us={pair.us?.[t.id]} them={pair.them?.[t.id]} show={t.show} />
+              ))}
+              <b role="rowheader" data-who="them">
+                <RoleIcon role={r} size={20} /> {player(them.pids[r])}
+              </b>
+            </div>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
+
+/** One measure for two players, pulling away from the middle. The bar is the rank, the number is the measure. */
+function Tug({
+  title,
+  us,
+  them,
+  show,
+}: {
+  title: string;
+  us?: Ranked | null;
+  them?: Ranked | null;
+  show: (v: number) => string;
+}) {
+  const side = (who: "us" | "them", x?: Ranked | null) => (
+    <span
+      className="tug-side"
+      data-who={who}
+      data-first={x?.rank === 1 || undefined}
+      title={x ? `${nth(x.rank)} of ${x.of}` : "Too few stage games to rate"}
+    >
+      <span className="tug-text">
+        <b>{x ? show(x.value) : "?"}</b>
+        <small>{x ? nth(x.rank) : "new"}</small>
+      </span>
+      <i>{x && <i style={{ width: `${(100 * (x.of - x.rank + 1)) / x.of}%` }} />}</i>
+    </span>
+  );
+  return (
+    <span role="cell" className="tug" data-title={title}>
+      {side("us", us)}
+      {side("them", them)}
+    </span>
   );
 }

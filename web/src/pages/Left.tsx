@@ -13,6 +13,10 @@ const SHOWN = 5;
 /** A player this short of comfortable picks is worth a warning. */
 const LOW = 6;
 
+/** Wins per game beyond what the teams' strength explains, from which a champion counts as winning. */
+const WINNING = 0.02;
+type Only = Job | "winning";
+
 const seen = (games: number) => (games ? `${games} ${games === 1 ? "game" : "games"} seen` : "no games seen");
 
 interface Option {
@@ -29,7 +33,7 @@ export function Left() {
   const { state, ahead, short } = useDesk();
   /** Games ahead of the next one, so another opponent or the next game starts at "Now" again. */
   const [look, setLook] = useState(0);
-  const [job, setJob] = useState<Job | null>(null);
+  const [only, setOnly] = useState<Only | null>(null);
   const game = ahead.some((a) => a.game === state.now.no + look) ? state.now.no + look : state.now.no;
   const table = useTable();
   const best = useMemo(() => bestPerRole(table), [table]);
@@ -56,13 +60,21 @@ export function Left() {
             options={ahead.map((a) => ({ value: a.game, text: a.game === state.now.no ? "Now" : `Game ${a.game}` }))}
           />
           <div className="chips" role="group" aria-label="Only show">
+            <button
+              type="button"
+              title="Wins more than its teams' strength explains, in every pro league"
+              aria-pressed={only === "winning"}
+              onClick={() => setOnly(only === "winning" ? null : "winning")}
+            >
+              Winning
+            </button>
             {JOBS.map((j) => (
               <button
                 key={j.id}
                 type="button"
                 title={j.what}
-                aria-pressed={job === j.id}
-                onClick={() => setJob(job === j.id ? null : j.id)}
+                aria-pressed={only === j.id}
+                onClick={() => setOnly(only === j.id ? null : j.id)}
               >
                 {j.text}
               </button>
@@ -82,7 +94,7 @@ export function Left() {
             key={r}
             role={r}
             game={game}
-            job={job}
+            only={only}
             best={game === state.now.no ? best.find((b) => b.role === r)?.champ : undefined}
           />
         ))}
@@ -91,7 +103,7 @@ export function Left() {
   );
 }
 
-function Lane({ role, game, job, best }: { role: Role; game: number; job: Job | null; best?: number }) {
+function Lane({ role, game, only, best }: { role: Role; game: number; only: Only | null; best?: number }) {
   const { world, state, ahead, rules, player } = useDesk();
   const { f, us, them, log } = world;
   const at = ahead.find((a) => a.game === game)!;
@@ -114,7 +126,7 @@ function Lane({ role, game, job, best }: { role: Role; game: number; job: Job | 
       // The one with the star is always on show.
       const star = left.find((o) => o.champ === best);
       if (star && !open.includes(star)) open[SHOWN - 1] = star;
-      return { open, lost: sorted.filter((o) => o.gone).slice(0, 4) };
+      return { open, more: left.filter((o) => !open.includes(o)), lost: sorted.filter((o) => o.gone).slice(0, 4) };
     };
     return {
       pools,
@@ -138,9 +150,9 @@ function Lane({ role, game, job, best }: { role: Role; game: number; job: Job | 
   }, [f, us, them, role, rules, at, state, game, best]);
 
   const tile = (o: Option, tone: "us" | "them" | "both") => {
-    const dim = job !== null && !has(log.champs[o.champ], job);
+    const fits = only === "winning" ? f.strength[o.champ] > WINNING : !only || has(log.champs[o.champ], only);
     return (
-      <li key={o.champ} data-dim={dim || undefined}>
+      <li key={o.champ} data-dim={!fits || undefined}>
         <Champ
           champ={log.champs[o.champ]}
           tone={tone}
@@ -155,8 +167,19 @@ function Lane({ role, game, job, best }: { role: Role; game: number; job: Job | 
       </li>
     );
   };
-  const tiles = (list: Option[], tone: "us" | "them" | "both") =>
-    list.length ? <ul>{list.map((o) => tile(o, tone))}</ul> : <p className="nothing">none</p>;
+  const tiles = ({ open, more }: { open: Option[]; more: Option[] }, tone: "us" | "them" | "both") =>
+    open.length ? (
+      <ul>
+        {open.map((o) => tile(o, tone))}
+        {more.length > 0 && (
+          <li className="more" title={more.map((o) => log.champs[o.champ].name).join(", ")}>
+            +{more.length}
+          </li>
+        )}
+      </ul>
+    ) : (
+      <p className="nothing">none</p>
+    );
   const lost = (list: Option[]) =>
     list.length > 0 && (
       <span className="lost" aria-label="Gone">
@@ -180,15 +203,15 @@ function Lane({ role, game, job, best }: { role: Role; game: number; job: Job | 
     <section className="lane" aria-label={roleName[role]}>
       {name("us")}
       <div className="lane-pool" data-who="us">
-        {tiles(mine.open, "us")}
+        {tiles(mine, "us")}
         {lost(mine.lost)}
       </div>
       <div className="lane-pool" data-who="both">
-        {tiles(both.open, "both")}
+        {tiles(both, "both")}
         {lost(both.lost)}
       </div>
       <div className="lane-pool" data-who="them">
-        {tiles(theirs.open, "them")}
+        {tiles(theirs, "them")}
         {lost(theirs.lost)}
       </div>
       {name("them")}
