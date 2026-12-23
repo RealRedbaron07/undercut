@@ -148,12 +148,12 @@ export function bestPerRole(t: Table): PickAdvice[] {
 }
 
 /**
- * Stars first. Between equal stars: fit, at the win-rate points it is really linked to (2.2 per unit, measured in
+ * Stars first. Between equal stars: fit, at the win-rate points it is really linked to (2.3 per unit, measured in
  * pipeline/beliefs.py), then two judgements: denying them the champion for the rest of a Fearless series, and how
  * natural it is for our player. With fewer games left `series` shrinks, so late in a series the advice stops hoarding.
  */
 const best = (a: PickAdvice, b: PickAdvice) => b.stars - a.stars || worth(b) - worth(a);
-const worth = (a: PickAdvice) => 2.2 * a.fit + 3 * a.series + 2 * Math.log(a.ours + 0.02);
+const worth = (a: PickAdvice) => 2.3 * a.fit + 3 * a.series + 2 * Math.log(a.ours + 0.02);
 
 export interface Answer {
   champ: number;

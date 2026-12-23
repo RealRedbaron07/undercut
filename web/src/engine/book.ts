@@ -4,7 +4,7 @@
  * Only series that finished before the moment are read, so replaying an old draft can never leak its result.
  * Older games count for less: each fact fades with its own half-life. Same arithmetic as pipeline/state.py.
  */
-import { ROLE_IDS, type Log, type Series } from "./log";
+import { ROLE_IDS, type Log, type Outside, type Series } from "./log";
 
 const DAY = 86_400_000;
 export const HALF_LIFE = {
@@ -83,10 +83,56 @@ export class Book {
     this.formOver = new Float64Array(n);
     this.formGames = new Float64Array(n);
     for (const s of history) this.write(s);
+    for (const g of log.outside ?? []) if (g.date < now) this.writeOutside(g);
   }
 
   rating(team: string): number {
     return this.elo.get(team) ?? 1500;
+  }
+
+  /** What another league says about champions: what is played, banned and drafted together. Nothing about people. */
+  private writeOutside(g: Outside): void {
+    const { n } = this;
+    const age = Math.max(0, (this.now - g.date) / DAY);
+    const f = (halfLife: number) => 0.5 ** (age / halfLife);
+    const meta = f(HALF_LIFE.meta),
+      fast = f(HALF_LIFE.metaFast),
+      slow = f(HALF_LIFE.slow),
+      order = f(HALF_LIFE.order),
+      timing = f(HALF_LIFE.timing);
+    const roleOf = new Map<number, number>();
+    for (const side of [0, 1] as const) {
+      const mine = g.seats[side],
+        theirs = g.seats[1 - side];
+      for (const r of ROLE_IDS) {
+        const c = mine[r];
+        if (c < 0) continue;
+        roleOf.set(c, r);
+        this.meta[r][c] += meta;
+        this.metaFast[r][c] += fast;
+        this.fill[r][c] += slow;
+        this.picked[c] += slow;
+        for (const q of ROLE_IDS) if (q !== r && mine[q] >= 0) this.pair[c * n + mine[q]] += slow;
+        for (const e of theirs) if (e >= 0) this.versus[c * n + e] += slow;
+        if (theirs[r] >= 0) this.lane[r][c * n + theirs[r]] += slow;
+      }
+    }
+    this.recentGames += meta;
+    this.slowGames += slow;
+    for (const c of g.bans)
+      if (c >= 0) {
+        this.presence[c] += meta;
+        this.banned[c] += meta;
+      }
+    g.picks.forEach((c, slot) => {
+      if (c < 0) return;
+      const ph = phaseOf(slot),
+        r = roleOf.get(c);
+      this.presence[c] += meta;
+      this.timing[c * 3 + ph] += timing;
+      this.timingAll[ph] += timing;
+      if (r !== undefined) this.order[slot][r] += order;
+    });
   }
 
   private write(s: Series): void {

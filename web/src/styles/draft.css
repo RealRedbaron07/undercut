@@ -301,8 +301,8 @@
   background: var(--bg);
 }
 .pool .chips button {
-  padding: 5px 9px;
-  font-size: 0.9rem;
+  padding: 5px 7px;
+  font-size: 0.87rem;
 }
 .pool input {
   flex: 1 1 80px;

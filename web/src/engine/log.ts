@@ -8,10 +8,12 @@ export interface Champ {
   name: string;
   /** Data Dragon file name, for the portrait. */
   key: string;
-  /** Share of its damage that is physical (hand label). */
+  /** Physical share of its physical and magic damage, measured in pro games. */
   phys: number;
-  /** Typical share of its team's damage (measured). */
+  /** Typical share of its team's damage, measured in the match data. */
   weight: number;
+  /** Riot's classes for it, main one first. */
+  classes?: string[];
 }
 
 export interface Action {
@@ -65,12 +67,23 @@ export interface Series {
   games: Game[];
 }
 
+/** A match from a league the GRID data does not cover. Champions only: no teams, no players, no result. */
+export interface Outside {
+  date: number;
+  /** [blue, red], each in role order; -1 for a champion we do not know. */
+  seats: [number[], number[]];
+  /** In draft order. */
+  bans: number[];
+  picks: number[];
+}
+
 export interface Log {
   champs: Champ[];
   teams: Map<string, { name: string; short: string }>;
   players: Map<string, string>;
   leagues: string[];
   series: Series[];
+  outside?: Outside[];
 }
 
 type RawEarly = [
@@ -102,12 +115,14 @@ type RawGame = [
 ];
 
 export interface RawLog {
-  champs: [string, string, number, number][];
+  champs: [string, string, number, number, string?][];
   teams: Record<string, [string, string]>;
   players: Record<string, string>;
   events: [string, string][];
   leagues: string[];
   series: [string, string, number, number, number, RawGame[]][];
+  /** Minutes since 1970, then blue, red, bans and picks as one run of champion numbers. */
+  outside?: [number, number[]][];
 }
 
 const seats = (flat: (string | number)[]): Seat[] =>
@@ -130,7 +145,14 @@ const early = (e: RawEarly | null): Early | null =>
 
 export function decode(raw: RawLog): Log {
   return {
-    champs: raw.champs.map(([name, key, phys, weight], id) => ({ id, name, key, phys, weight })),
+    champs: raw.champs.map(([name, key, phys, weight, classes], id) => ({
+      id,
+      name,
+      key,
+      phys,
+      weight,
+      classes: classes?.split("/"),
+    })),
     teams: new Map(Object.entries(raw.teams).map(([id, [name, short]]) => [id, { name, short }])),
     players: new Map(Object.entries(raw.players)),
     leagues: raw.leagues,
@@ -154,6 +176,12 @@ export function decode(raw: RawLog): Log {
         actions: g[10].map((a) => ({ champ: a >> 2, pick: (a & 2) > 0, blue: (a & 1) > 0 })),
         early: [early(g[11]), early(g[12])],
       })),
+    })),
+    outside: raw.outside?.map(([minutes, c]) => ({
+      date: minutes * 60_000,
+      seats: [c.slice(0, 5), c.slice(5, 10)],
+      bans: c.slice(10, 20),
+      picks: c.slice(20, 30),
     })),
   };
 }

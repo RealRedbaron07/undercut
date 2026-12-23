@@ -10,7 +10,7 @@ import time
 
 import forecast as F
 import numpy as np
-from state import OUT, Book, damage_profile, load, series_list
+from state import OUT, Book, background, load, series_list
 
 WARMUP = 60  # series used only to fill the book before anything is learned
 BAN_LEGAL_MIN = 0.0
@@ -304,7 +304,7 @@ def main():
     games, drafts, players, champs = load()
     ss = series_list(games, drafts, players, champs)
     n = len(champs)
-    profile = damage_profile(players, champs)
+    profile = background(players, champs)
     D = collect(ss, n, profile)
     w = {}
     for part, names in (("pre", F.WHAT_PRE), ("live", F.WHAT_LIVE)):

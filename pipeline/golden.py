@@ -6,7 +6,7 @@ import backtest as B
 import forecast as F
 import numpy as np
 from export import rival_want
-from state import OUT, WEB, Book, damage_profile, load, read_json, series_list, write_json
+from state import OUT, WEB, Book, background, load, read_json, series_list, write_json
 
 r6 = lambda a: [round(float(x), 9) for x in np.asarray(a).ravel()]
 
@@ -14,7 +14,7 @@ r6 = lambda a: [round(float(x), 9) for x in np.asarray(a).ravel()]
 def main():
     games, drafts, players, champs = load()
     ss = series_list(games, drafts, players, champs)
-    n, profile = len(champs), damage_profile(players, champs)
+    n, profile = len(champs), background(players, champs)
     w = pickle.loads((OUT / "backtest.pkl").read_bytes())["w"]
     curve = read_json(WEB / "src" / "data" / "model.json")["open_curve"]
     want = {"3000378": [(1, 0), (2, 9), (4, 17)], "2958257": [(3, 13)], "2754338": []}

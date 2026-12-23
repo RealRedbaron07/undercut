@@ -11,7 +11,7 @@ Undercut helps a League of Legends coach see which champions are left for each p
 
 ## Where things are
 
-- `pipeline/`: `extract` → `roles` → `macro` → `backtest` → `ceiling` → `beliefs` → `export` → `paths` → `golden` (`make data` runs them in order)
+- `pipeline/`: `extract` → `roles` → `outside` → `macro` → `backtest` → `ceiling` → `beliefs` → `export` → `paths` → `golden` (`make data` runs them in order)
 - `web/src/engine/`: the model, the series, advice and scouting. No React in here.
 - `web/src/pages/`: What's left, Scout, Draft, Stage sheet, Drill, and the accuracy page
 - `web/src/styles/`: one file per page; colours are tokens in `base.css`

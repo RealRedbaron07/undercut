@@ -10,6 +10,10 @@ The feeds do not say who played which role, so `roles.py` works it out from how 
 
 Not in the data: LPL, international events, LCK 2026, LEC after June 2026, scrims and solo queue.
 
+**What we add from outside.** The feeds count damage but not what kind, and say nothing about what a champion is for. Our first labels were our own guesses. They are gone. `pipeline/champions.csv` now holds Riot's own classes and the physical and magic damage each champion really dealt in the pro games of 2025, counted by Games of Legends. The guesses had been wrong in places: Ornn, "half physical" to us, deals two thirds magic damage.
+
+Better facts are not always better forecasts, so both were tested on 2025, learning on the past and judging what came next. Measured damage did as well as the guesses (0.0000 ± 0.0009 in log-loss). Riot's classes and ratings, offered as extra clues, added nothing (−0.0004 ± 0.0010): the model already learns from real drafts what goes together. So the classes only drive the filters in the app.
+
 ## 2. The forecast
 
 Three small models, asked in turn at every step of a draft:
@@ -34,14 +38,14 @@ The rule: learn on 2025, decide between ideas by walking forward through 2025, a
 
 | 2026, never seen | Top 1 | Top 5 | Top 10 |
 | --- | --- | --- | --- |
-| Pick, role known | 37.9% | 81.0% | 92.9% |
-| Pick, role unknown | 21.7% | 59.6% | 78.5% |
+| Pick, role known | 38.1% | 80.8% | 93.0% |
+| Pick, role unknown | 21.8% | 59.3% | 78.5% |
 | Bans 1 to 6 | 21.2% | 61.5% | 77.4% |
-| Bans 7 to 10 | 16.9% | 51.2% | 73.0% |
+| Bans 7 to 10 | 16.9% | 51.6% | 73.1% |
 
-- **Is a black box better?** Gradient-boosted trees on the same evidence reach 38.6% and 81.9% with the role known. We gave up less than a point for a model that can say why.
-- **Is the live update worth it?** A top five printed before the series finds 57, 49, 38, 36 and 29% of the picks in Games 1 to 5. The live one finds 82, 83, 77, 80 and 70%.
-- **Do the chances mean anything?** When Undercut says a champion has a 55% chance to be gone by a later game, that happens 54% of the time. It is a little too sure at the top: 88% said, 78% happened. "Leave it and they play it this series": of those rated about 44%, 41% were played.
+- **Is a black box better?** Gradient-boosted trees on the same evidence reach 39.0% and 81.9% with the role known. We gave up about a point for a model that can say why.
+- **Is the live update worth it?** A top five printed before the series finds 57, 49, 38, 36 and 29% of the picks in Games 1 to 5. The live one finds 82, 83, 76, 79 and 68%.
+- **Do the chances mean anything?** When Undercut says a champion has a 55% chance to be gone by a later game, that happens 54% of the time. It is a little too sure at the top: 88% said, 78% happened. "Leave it and they play it this series": of those rated about 44%, 40% were played.
 
 ## 4. The rest of the series
 
@@ -55,7 +59,7 @@ Popular advice, tested on up to 1,581 games. Every test allows for team strength
 
 | People say | Result |
 | --- | --- |
-| Draft what fits, not what is popular | **Yes.** A pick that fits very well goes with +3.8 points of win rate (1.6 to 5.9), one that fits with +2.1 (0.4 to 3.7). Popularity: 0.0 (−2.2 to 2.2) |
+| Draft what fits, not what is popular | **Yes.** A pick that fits very well goes with +3.2 points of win rate (1.0 to 5.4), one that fits with +2.0 (0.3 to 3.7). Popularity: 0.0 (−2.2 to 2.2) |
 | Synergy wins games | Yes, +2.6 (0.4 to 4.8) for a clearly better-fitting draft |
 | You need AP and AD | Everyone does it: 97% of drafts are 35 to 75% physical, so there is nothing to compare |
 | Save the counterpick for top | No sign of it: −5 gold at 15 minutes (−79 to 69) |
@@ -80,6 +84,6 @@ The tested model is Python; the one people use is TypeScript. `golden.py` writes
 ## 8. Limits
 
 - New signings and new champions start with little history. With fewer than 15 stage games for a player, the app says how many it has seen instead of counting what he has left. A suggested pick he has never played on stage says so on the card.
-- Damage types and what a champion brings (engage, poke and so on) are labels made by hand.
+- Damage types come from 2025. A champion that has since been built differently, or was hardly played that year, leans on Riot's damage type for it.
 - A draft moves win odds by a few points. Players do the rest.
 - The model says what teams usually do. The best coaches are the ones who do something else.

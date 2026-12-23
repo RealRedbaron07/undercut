@@ -12,7 +12,7 @@ from __future__ import annotations
 import backtest as B
 import lightgbm as lgb
 import numpy as np
-from state import OUT, damage_profile, load, series_list, write_json
+from state import OUT, background, load, series_list, write_json
 
 PARAMS = dict(
     learning_rate=0.04,
@@ -41,7 +41,7 @@ def rows(X, M, y, extra, pick):
 
 def main():
     games, drafts, players, champs = load()
-    D = B.collect(series_list(games, drafts, players, champs), len(champs), damage_profile(players, champs))
+    D = B.collect(series_list(games, drafts, players, champs), len(champs), background(players, champs))
     X, M, y = B.pack(D["live"])
     info = D["live"]["info"]
     extra = np.array([[i["role"], i["game"], i["slot"], i.get("hist", 0)] for i in info], dtype=np.float32)

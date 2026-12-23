@@ -130,6 +130,32 @@ describe("what the app tells a coach to do", () => {
   });
 });
 
+describe("matches from other leagues", () => {
+  const row = (k: number) => ROLE_IDS.map((r) => of(r, k));
+  const abroad = (date: number) => ({
+    date,
+    seats: [row(6), row(7)] as [number[], number[]],
+    bans: row(5),
+    picks: row(6),
+  });
+  const see = (date: number) => new Forecaster(new Book({ ...log, outside: [abroad(date)] }, NOW, 0, history));
+  const more = see(NOW - 2 * DAY);
+  it("move what is popular", () => {
+    expect(more.meta[2][of(2, 6)]).toBeGreaterThan(f.meta[2][of(2, 6)]);
+    expect(more.presence[of(2, 5)]).toBeGreaterThan(f.presence[of(2, 5)] * 0.99);
+  });
+  it("say nothing about any player or team", () => {
+    for (const team of [us, them])
+      for (const r of ROLE_IDS)
+        for (const key of ["own", "played", "wins", "recent"] as const)
+          expect(more.habit(team.pids[r], r)[key]).toEqual(f.habit(team.pids[r], r)[key]);
+    expect(more.book.rating("A")).toBe(f.book.rating("A"));
+  });
+  it("count only once they have been played", () => {
+    expect(see(NOW + DAY).meta).toEqual(f.meta);
+  });
+});
+
 describe("the rest of the series", () => {
   it("only ever loses champions, and never brings a burned one back", () => {
     const { ahead } = stand(BANS);

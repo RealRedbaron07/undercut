@@ -19,7 +19,7 @@ export function Pool({ turn, best }: { turn: Who; best: PickAdvice[] }) {
   const box = useRef<HTMLInputElement>(null);
   const picking = STEPS[state.now.steps.length].pick;
 
-  const { list, engage } = useMemo(() => {
+  const { list, frontline } = useMemo(() => {
     const who = picking ? moments[turn] : moments[turn === "us" ? "them" : "us"];
     const next = f.next(who);
     const open = log.champs.filter((c) => rules.open[c.id]);
@@ -30,8 +30,8 @@ export function Pool({ turn, best }: { turn: Who; best: PickAdvice[] }) {
       .filter((c) => job === null || has(c, job))
       .filter((c) => plain(c.name).includes(plain(typed)))
       .sort((a, b) => chance(b.id) - chance(a.id) || a.name.localeCompare(b.name));
-    const support = open.filter((c) => plays(c.id, 4) && has(c, "engage")).length;
-    return { list: shown, engage: support };
+    const support = open.filter((c) => plays(c.id, 4) && (has(c, "tank") || has(c, "catcher"))).length;
+    return { list: shown, frontline: support };
   }, [f, log, rules, moments, turn, picking, role, job, typed]);
 
   const lock = (champ: number) => {
@@ -63,6 +63,7 @@ export function Pool({ turn, best }: { turn: Who; best: PickAdvice[] }) {
             <button
               key={j.id}
               type="button"
+              title={j.what}
               aria-pressed={job === j.id}
               onClick={() => setJob(job === j.id ? null : j.id)}
             >
@@ -70,7 +71,9 @@ export function Pool({ turn, best }: { turn: Who; best: PickAdvice[] }) {
             </button>
           ))}
         </div>
-        {state.past.length > 1 && engage < 6 && <p className="alert">Only {engage} engage supports left</p>}
+        {state.past.length > 1 && frontline < 6 && (
+          <p className="alert">Only {frontline} tank or catcher supports left</p>
+        )}
         <input
           ref={box}
           type="search"

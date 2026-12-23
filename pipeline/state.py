@@ -9,6 +9,7 @@ from __future__ import annotations
 import json
 from collections import defaultdict
 from pathlib import Path
+from typing import NamedTuple
 
 import numpy as np
 import pandas as pd
@@ -60,10 +61,28 @@ def load():
     return games, drafts, players, champs
 
 
-def damage_profile(players, champs):
-    """(physical share, typical share of team damage) per champion. The first is a hand label, the second is measured.
+def load_outside():
+    """Matches from other leagues, champions only (pipeline/outside.py). Optional: without them this is empty."""
+    path = OUT / "outside.parquet"
+    return list(pd.read_parquet(path).itertuples(index=False)) if path.exists() else []
 
-    Measured on 2025 alone, like everything else that is learned, so the 2026 test stays a test.
+
+class Background(NamedTuple):
+    """What a Book is told up front, before it reads its first series."""
+
+    phys: np.ndarray  # share of each champion's damage that is physical
+    weight: np.ndarray  # typical share of its team's damage
+    outside: list  # matches from other leagues, read as time passes
+
+
+def background(players, champs):
+    return Background(*damage_profile(players, champs), load_outside())
+
+
+def damage_profile(players, champs):
+    """(physical share, typical share of team damage) per champion, both measured in the pro games of 2025.
+
+    2025 alone, like everything else that is learned, so the 2026 test stays a test. The share comes from champions.csv.
     """
     from champions import physical_share
 
@@ -153,8 +172,9 @@ class Decay:
 
 
 class Book:
-    def __init__(self, n, phys=None, weight=None):
+    def __init__(self, n, phys=None, weight=None, outside=()):
         self.n = n
+        self.outside, self.outside_read = outside, 0  # in time order; read up to the moment we are looking at
         self.phys = np.full(n, 0.55) if phys is None else phys  # physical share of each champion's damage
         self.weight = np.full(n, 0.2) if weight is None else weight  # typical share of team damage
         self.own = defaultdict(lambda: Decay(n, OWN_HALF_LIFE))
@@ -186,8 +206,56 @@ class Book:
         self.phase = Decay((n, 3), 90.0)  # is this an early pick or something held back?
         self.phase_all = Decay(3, 90.0)
 
+    def catch_up(self, now):
+        """Read every outside match that started before `now`."""
+        while self.outside_read < len(self.outside) and self.outside[self.outside_read].date < now:
+            self.write_outside(self.outside[self.outside_read])
+            self.outside_read += 1
+
+    def write_outside(self, g):
+        """What another league says about champions. Nothing about players or teams, and no result."""
+        now, sides = g.date, [[int(c) for c in g.blue], [int(c) for c in g.red]]
+        role = {}
+        for cs in sides:
+            for r, c in enumerate(cs):
+                if c < 0:
+                    continue
+                role[c] = r
+                self.meta.add(now, (r, c))
+                self.meta_fast.add(now, (r, c))
+                self.fill.add(now, (r, c))
+                self.pick_all.add(now, c)
+                for b in cs:
+                    if b >= 0 and b != c:
+                        self.pair.add(now, (c, b))
+        for r in range(5):
+            a, b = sides[0][r], sides[1][r]
+            if a >= 0 and b >= 0:
+                self.lane.add(now, (r, a, b))
+                self.lane.add(now, (r, b, a))
+        for a in sides[0]:
+            for b in sides[1]:
+                if a >= 0 and b >= 0:
+                    self.versus.add(now, (a, b))
+                    self.versus.add(now, (b, a))
+        self.n_games.add(now, 0)
+        self.long_games.add(now, 0)
+        for c in g.bans:
+            if c >= 0:
+                self.presence.add(now, c)
+                self.meta_ban.add(now, c)
+        for slot, c in enumerate(g.picks):
+            if c < 0:
+                continue
+            self.presence.add(now, c)
+            self.phase.add(now, (c, phase_of(slot)))
+            self.phase_all.add(now, phase_of(slot))
+            if c in role:
+                self.slot_role.add(now, (slot, role[c]))
+
     def write(self, s):
         now = s["date"]
+        self.catch_up(now)
         for g in s["games"]:
             for team, line in g["lineup"].items():
                 for r, (pid, _, c) in line.items():

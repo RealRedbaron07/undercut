@@ -12,12 +12,13 @@ Undercut was built by one person who plays League, directing AI agents. This pag
 
 ## The loop that worked: argue, measure, change the product
 
-Alp's opinions were written down as questions before anyone looked at the numbers. Four of them changed the product:
+Alp's opinions were written down as questions before anyone looked at the numbers. Five times, what he said changed the product:
 
 1. **"Jungle runs out of champions first."** Nearly. Jungle and support drain together, 66% of their usual pool by Game 5, and top drains slowest, 58%. No role is safe, so "What's left" shows all five side by side.
 2. **"Synergy and AP/AD matter more than the meta."** Right. Popular champions showed no link to winning. Champions that fit the draft did. Two of the three stars are now for fit.
 3. **"Counterpicks don't matter much, but sometimes they are the X factor."** The first half held. The second half did not show up in 433 lane matchups. The app offers answers to a pick, but gives no star for them.
 4. **"This is confusing, too much text."** The first interface explained everything in sentences. It was thrown away and rebuilt around portraits, a map and stars.
+5. **"Why are you making me select? Look it up."** The agent had labelled by hand which champions engage, tank or poke, and asked Alp to check its list. He refused: neither of them should be the source. The labels now come from Riot's own classes and from damage measured in pro games, and several guesses turned out wrong. Tested, the better facts did not improve the forecasts, and the methodology says so.
 
 ## Two mistakes worth sharing
 
@@ -41,5 +42,4 @@ _Alp: replace this section with what you really did. Keep it specific, with a sc
 - [ ] Which version, and how Air and Junie were set up
 - [ ] The feature built there: `docs/specs/scrim-picks.md`, from failing tests to merged
 - [ ] What the agent got wrong and how you caught it (tests, inspections, debugger)
-- [ ] Your review of the hand labels in `web/src/engine/jobs.ts` and `pipeline/champions.py`
 - [ ] Anything the IDE found that nobody had seen

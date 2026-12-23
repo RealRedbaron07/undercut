@@ -60,6 +60,7 @@ export function Left() {
               <button
                 key={j.id}
                 type="button"
+                title={j.what}
                 aria-pressed={job === j.id}
                 onClick={() => setJob(job === j.id ? null : j.id)}
               >

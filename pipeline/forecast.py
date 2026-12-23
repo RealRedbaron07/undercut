@@ -80,6 +80,7 @@ class Snapshot:
 
     def __init__(self, book: Book, series):
         now = series["date"]
+        book.catch_up(now)
         self.now, self.n, self.book = now, book.n, book
         lg = series["league"]
         self.meta = share(book.meta.at(now))

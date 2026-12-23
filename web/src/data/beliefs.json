@@ -6,35 +6,35 @@
    "verdict": "holds",
    "n": "1,581 games",
    "effect": [
-    3.8,
-    1.6,
-    5.9
+    3.2,
+    1.0,
+    5.4
    ],
    "fits": [
-    2.1,
-    0.4,
+    2.0,
+    0.3,
     3.7
    ],
    "per_unit": [
-    2.2,
-    1.0,
-    3.4
+    2.3,
+    1.1,
+    3.6
    ],
    "voices": {
     "fit": [
-     4.0,
-     1.8,
-     6.2
+     4.2,
+     2.0,
+     6.4
     ],
     "meta": [
-     0.8,
-     -2.3,
-     4.0
+     0.6,
+     -2.6,
+     3.8
     ],
     "habit": [
-     -0.6,
-     -3.7,
-     2.6
+     -0.3,
+     -3.4,
+     2.8
     ]
    },
    "unit": "win-rate points per pick that fits very well",
@@ -60,15 +60,15 @@
    "n": "3,162 drafts",
    "share": [
     97,
-    3
+    1
    ],
    "last": [
-    98,
-    55,
-    286
+    95,
+    57,
+    292
    ],
    "unit": "of drafts are 35-75% physical",
-   "text": "Pros treat this as law, so there is nothing to win or lose from it: only 3 of 3,162 drafts were truly one-sided. Undercut uses it to forecast the next pick and warns you if your draft leaves the normal range."
+   "text": "Pros treat this as law, so there is nothing to win or lose from it: only 1 of 3,162 drafts was truly one-sided. Undercut uses it to forecast the next pick and warns you if your draft leaves the normal range."
   },
   {
    "id": "contested",

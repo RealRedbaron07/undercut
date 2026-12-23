@@ -25,6 +25,7 @@ data:
 	@test -f "$(STL_DATA_DIR)/lol/series.csv" || { echo "No data at $(STL_DATA_DIR). See 'The data' in README.md."; exit 1; }
 	$(PY) pipeline/extract.py    # 745 feeds to small tables
 	$(PY) pipeline/roles.py      # who played which role
+	$(PY) pipeline/outside.py    # champions from other leagues, if you have the files
 	$(PY) pipeline/macro.py      # the first 14 minutes
 	$(PY) pipeline/backtest.py   # learn on 2025, score on 2026
 	$(PY) pipeline/ceiling.py    # what a black box would have scored

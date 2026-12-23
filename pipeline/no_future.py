@@ -12,7 +12,7 @@ import sys
 
 import backtest as B
 import numpy as np
-from state import damage_profile, load, series_list
+from state import background, load, series_list
 
 SAMPLE = 4
 
@@ -30,7 +30,7 @@ def evidence(ss, n, profile, sid):
 def main() -> int:
     games, drafts, players, champs = load()
     ss = series_list(games, drafts, players, champs)
-    n, profile = len(champs), damage_profile(players, champs)
+    n, profile = len(champs), background(players, champs)
     season = [i for i, s in enumerate(ss) if s["date"].year == 2026]
     for i in np.random.default_rng(26).choice(season[:-1], SAMPLE, replace=False):
         sid = ss[i]["series_id"]

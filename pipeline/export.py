@@ -16,8 +16,9 @@ import backtest as B
 import forecast as F
 import numpy as np
 import pandas as pd
+from champions import classes
 from scipy.optimize import minimize
-from state import KEY, OUT, ROLES, WEB, Book, damage_profile, load, read_json, series_list, write_json
+from state import KEY, OUT, ROLES, WEB, Book, background, load, read_json, series_list, write_json
 
 LEAGUES = ["NA", "LEC", "LCK", "BR"]
 SHORT = {
@@ -139,14 +140,21 @@ def compact(ss, champs, profile):
                 games,
             ]
         )
-    phys, weight = profile
+    phys, weight = profile.phys, profile.weight
     return dict(
-        champs=[[c, key_of(c), round(float(p), 2), round(float(w), 9)] for c, p, w in zip(champs, phys, weight)],
+        champs=[
+            [c, key_of(c), round(float(p), 3), round(float(w), 9), "/".join(classes(c))]
+            for c, p, w in zip(champs, phys, weight)
+        ],
         teams={k: [v, shorten(v)] for k, v in teams.items()},
         players=players,
         events=events,
         leagues=LEAGUES,
         series=series,
+        outside=[
+            [int(g.date.timestamp() // 60), [int(c) for part in (g.blue, g.red, g.bans, g.picks) for c in part]]
+            for g in profile.outside
+        ],
     )
 
 
@@ -472,7 +480,7 @@ def series_length(ss, w):
 def main():
     games, drafts, players, champs = load()
     ss = series_list(games, drafts, players, champs)
-    n, profile = len(champs), damage_profile(players, champs)
+    n, profile = len(champs), background(players, champs)
     bt = pickle.loads((OUT / "backtest.pkl").read_bytes())
     w = bt["w"]
     log = compact(ss, champs, profile)

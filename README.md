@@ -22,11 +22,11 @@ Learned on 2025, then tested on 4,520 picks and 4,519 bans from 2026 that it had
 
 | Question, asked before every pick or ban | In its top five |
 | --- | --- |
-| Which champion does this player take? | **81.0%** |
-| Which champion does the team take next, role unknown? | **59.6%** |
-| Which champion do they ban? First bans / second bans | **61.5%** / **51.2%** |
+| Which champion does this player take? | **80.8%** |
+| Which champion does the team take next, role unknown? | **59.3%** |
+| Which champion do they ban? First bans / second bans | **61.5%** / **51.6%** |
 
-A top five printed before the series drops from 57% in Game 1 to 29% in Game 5. The live one goes from 82% to 70%.
+A top five printed before the series drops from 57% in Game 1 to 29% in Game 5. The live one goes from 82% to 68%.
 
 The part we like most: of the three voices behind a pick (what fits the draft, what is popular, what the player is used to), only **fit** is linked to winning. That is why two of the three stars are for fit. How all this was measured, what failed and what it cannot see is in [docs/METHODOLOGY.md](docs/METHODOLOGY.md).
 
@@ -61,9 +61,9 @@ raw feeds ─ pipeline/ (Python) ─ small files ─ web/src/engine/ (TypeScript
 ## Credits and disclosures
 
 - Match data: [GRID](https://grid.gg), under the hackathon licence. It has no LPL, no international events, no LCK in 2026 and no LEC after June 2026.
-- Made by hand: how physical or magical each champion's damage is (`pipeline/champions.py`) and what each champion brings to a draft (`web/src/engine/jobs.ts`).
+- Champion facts (`pipeline/champions.csv`): classes are Riot's own, as listed on the [League of Legends Wiki](https://wiki.leagueoflegends.com/en-us/List_of_champions/Ratings). Physical and magic damage is what each champion really dealt in the pro games of 2025, from [Games of Legends](https://gol.gg).
 - Champion portraits and the map come from Riot's Data Dragon. Fonts: Archivo and Marcellus, both under the SIL Open Font License.
-- Player, role and champion entries were spot-checked against [gol.gg](https://gol.gg): 210 of 210 matched in 21 games.
+- Player, role and champion entries were spot-checked against Games of Legends: 210 of 210 matched in 21 games.
 - How AI and JetBrains tools were used: [AI_SHOWCASE.md](AI_SHOWCASE.md).
 
 Not endorsed by Cloud9, JetBrains, GRID or Riot Games. Undercut isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games and all associated properties are trademarks or registered trademarks of Riot Games, Inc.

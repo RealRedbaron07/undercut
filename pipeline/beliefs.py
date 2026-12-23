@@ -15,7 +15,7 @@ import forecast as F
 import numpy as np
 import pandas as pd
 from scipy import optimize, sparse
-from state import KEY, OUT, ROLES, WEB, Book, damage_profile, load, series_list, write_json
+from state import KEY, OUT, ROLES, WEB, Book, background, load, series_list, write_json
 
 RNG = np.random.default_rng(2026)
 Z90 = 1.645
@@ -103,7 +103,7 @@ def beyond_luck(values, groups, strata, minimum, rounds=400):
 def game_table(ss, profile, n):
     """One row per game with draft features that were knowable beforehand (blue minus red)."""
     book, rows = Book(n, *profile), []
-    phys, weight = profile
+    phys, weight = profile.phys, profile.weight
     for si, s in enumerate(ss):
         sn = F.Snapshot(book, s) if si >= 60 else None
         won, best_of = {}, int(s["format"].split("-")[-1])
@@ -217,7 +217,7 @@ def main():
     games, drafts, players, champs = load()
     n = len(champs)
     ss = series_list(games, drafts, players, champs)
-    m = game_table(ss, damage_profile(players, champs), n).iloc[150:].copy()
+    m = game_table(ss, background(players, champs), n).iloc[150:].copy()
     sd = {k: float(m[k].std()) for k in ("synergy", "form", "contested")}
     for k in sd:
         m[k + "_z"] = m[k] / sd[k]
@@ -225,7 +225,7 @@ def main():
     out = []
     say = lambda **k: out.append(k)
 
-    q = pick_edges(ss, damage_profile(players, champs), n).merge(m, on=["sid", "no"])
+    q = pick_edges(ss, background(players, champs), n).merge(m, on=["sid", "no"])
     b, se = logit(["blue", "elo", "lead", "fits", "well"], q)
     voices = ["fit", "meta", "habit"]
     spread = {k: float(q[k].std()) for k in voices}
@@ -267,7 +267,7 @@ def main():
     share = np.r_[m.phys_b, m.phys_r]
     lop = int(((share > 0.85) | (share < 0.25)).sum())
     normal = float(((share >= 0.35) & (share <= 0.75)).mean())
-    last = last_pick_rule(ss, damage_profile(players, champs))
+    last = last_pick_rule(ss, background(players, champs))
     say(
         id="balance",
         claim="Keep AP and AD damage balanced",
@@ -276,7 +276,7 @@ def main():
         share=[round(100 * normal), lop],
         last=last,
         unit="of drafts are 35-75% physical",
-        text=f"Pros treat this as law, so there is nothing to win or lose from it: only {lop} of {len(share):,} drafts were truly one-sided. Undercut uses it to forecast the next pick and warns you if your draft leaves the normal range.",
+        text=f"Pros treat this as law, so there is nothing to win or lose from it: only {lop} of {len(share):,} drafts {'was' if lop == 1 else 'were'} truly one-sided. Undercut uses it to forecast the next pick and warns you if your draft leaves the normal range.",
     )
 
     b, se = logit(["blue", "elo", "contested_z"], m)
@@ -440,7 +440,7 @@ def main():
 
 def last_pick_rule(ss, profile):
     """When a draft is nearly all-physical after four picks, how often is the fifth a magic champion?"""
-    phys, weight = profile
+    phys, weight = profile.phys, profile.weight
     heavy, other = [], []
     for s in ss:
         for g in s["games"]:

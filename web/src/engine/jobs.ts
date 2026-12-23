@@ -1,48 +1,40 @@
 /**
- * What a champion brings, in the words pros use in champ select: "we need AP", "any engage supports left?".
- * Hand labels, like the damage types: only the jobs a champion is normally drafted for.
+ * What a champion is for, by Riot's own classes, and what kind of damage it does, as measured in pro games.
+ * Both come from pipeline/champions.csv; nothing here is our opinion.
  */
 import type { Champ } from "./log";
 
-export type Job = "engage" | "tank" | "enchanter" | "poke" | "ap" | "ad";
+export type Job = "tank" | "diver" | "catcher" | "enchanter" | "artillery" | "ap" | "ad";
 
-export const JOBS: { id: Job; text: string }[] = [
-  { id: "engage", text: "Engage" },
-  { id: "tank", text: "Tank" },
-  { id: "enchanter", text: "Enchanter" },
-  { id: "poke", text: "Poke" },
-  { id: "ap", text: "AP" },
-  { id: "ad", text: "AD" },
+export const JOBS: { id: Job; text: string; what: string }[] = [
+  { id: "tank", text: "Tank", what: "Riot's Vanguards and Wardens" },
+  { id: "diver", text: "Diver", what: "Riot's class for fighters who jump the back line" },
+  { id: "catcher", text: "Catcher", what: "Riot's class for champions who land the lockdown" },
+  { id: "enchanter", text: "Enchanter", what: "Riot's class for healing, shielding and buffs" },
+  { id: "artillery", text: "Artillery", what: "Riot's class for poke from far away" },
+  { id: "ap", text: "AP", what: "At least 40% magic damage in pro games" },
+  { id: "ad", text: "AD", what: "At least 40% physical damage in pro games" },
 ];
 
-const list = (names: string) => new Set(names.split(",").map((n) => n.trim()));
-
-const ENGAGE = list(
-  "Alistar, Amumu, Annie, Ashe, Blitzcrank, Camille, Diana, Fiddlesticks, Galio, Gnar, Gragas, Hecarim, Jarvan IV, K'Sante, Kennen, Kled, Leona, Lissandra, Malphite, Maokai, Nautilus, Neeko, Nocturne, Nunu & Willump, Ornn, Pantheon, Poppy, Pyke, Rakan, Rammus, Rell, Sejuani, Sett, Shen, Sion, Skarner, Thresh, Vi, Volibear, Wukong, Xin Zhao, Zac",
-);
-const TANK = list(
-  "Alistar, Amumu, Blitzcrank, Braum, Cho'Gath, Dr. Mundo, Galio, Gragas, K'Sante, Leona, Malphite, Maokai, Nautilus, Nunu & Willump, Ornn, Poppy, Rammus, Rell, Sejuani, Shen, Singed, Sion, Skarner, Tahm Kench, Taric, Trundle, Udyr, Volibear, Zac",
-);
-const ENCHANTER = list(
-  "Bard, Braum, Ivern, Janna, Karma, Lulu, Milio, Nami, Renata Glasc, Seraphine, Sona, Soraka, Tahm Kench, Taric, Yuumi, Zilean",
-);
-const POKE = list(
-  "Ashe, Caitlyn, Corki, Ezreal, Hwei, Jayce, Jhin, Karma, Lux, Mel, Nidalee, Seraphine, Smolder, Varus, Vel'Koz, Xerath, Ziggs, Zoe, Zyra",
-);
+/** A champion who does a good part of both kinds of damage counts for both. */
+const A_GOOD_PART = 0.4;
 
 export function has(c: Champ, job: Job): boolean {
+  const is = (...names: string[]) => names.some((name) => c.classes?.includes(name));
   switch (job) {
-    case "engage":
-      return ENGAGE.has(c.name);
     case "tank":
-      return TANK.has(c.name);
+      return is("Vanguard", "Warden");
+    case "diver":
+      return is("Diver");
+    case "catcher":
+      return is("Catcher");
     case "enchanter":
-      return ENCHANTER.has(c.name);
-    case "poke":
-      return POKE.has(c.name);
+      return is("Enchanter");
+    case "artillery":
+      return is("Artillery");
     case "ap":
-      return c.phys < 0.5;
+      return 1 - c.phys >= A_GOOD_PART;
     case "ad":
-      return c.phys >= 0.5;
+      return c.phys >= A_GOOD_PART;
   }
 }
