@@ -31,7 +31,8 @@ const COMMON = 1 / 200;
 
 /** Worth putting on a coach's sheet: pros play it in the role, or this player has done it before. */
 export function proven(f: Forecaster, pid: string, r: Role, champ: number): boolean {
-  return f.roleShare[r][champ] >= COMMON || f.habit(pid, r).played[champ] >= 2;
+  const habit = f.habit(pid, r);
+  return f.roleShare[r][champ] >= COMMON || habit.played[champ] >= 2 || habit.scrims[champ] > 0;
 }
 
 /** With fewer stage games than this we cannot say what a player has left. */
@@ -51,13 +52,13 @@ export interface PlayerPool {
  */
 export function poolOf(f: Forecaster, team: Team, r: Role): PlayerPool {
   const pid = team.pids[r];
-  const { played, own } = f.habit(pid, r);
+  const { played, own, scrims } = f.habit(pid, r);
   const banned = f.targeted(team.id, pid);
   const games = played.reduce((a, b) => a + b, 0);
   const few = games < FEW;
   const expected = few ? f.pool(pid, r, new Uint8Array(f.n).fill(1)) : [];
   const champs = new Set(topOf(expected, 10).filter((c) => expected[c] > 0.01));
-  for (let c = 0; c < f.n; c++) if (played[c] >= 3 || own[c] > 0.03 || banned[c] > 0.2) champs.add(c);
+  for (let c = 0; c < f.n; c++) if (played[c] >= 3 || own[c] > 0.03 || scrims[c] > 0 || banned[c] > 0.2) champs.add(c);
   return { champs, games, few };
 }
 

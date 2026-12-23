@@ -140,15 +140,15 @@ export interface Rating {
  */
 export function rate(f: Forecaster, m: Moment, r: Role, champ: number, clues: Clues, p: Float64Array): Rating {
   const pid = m.us.pids[r];
-  const { own, played } = f.habit(pid, r);
+  const { own, played, scrims } = f.habit(pid, r);
   const feared = f.targeted(m.us.id, pid)[champ] > 0.2;
-  const plays = feared || own[champ] > 0.05 || played[champ] >= 8;
+  const plays = feared || own[champ] > 0.05 || played[champ] >= 8 || scrims[champ] > 0;
   const list = lifts(m, champ, clues, p, CONTEXT);
   const fit = list.reduce((s, x) => s + x.v, 0),
     strong = edge(f.strength, p, champ);
   const fits = fit > model.stars.fits,
     wins = strong > model.stars.strong;
-  const why = plays ? [feared ? "Target banned" : "Comfort"] : [];
+  const why = plays ? [feared ? "Target banned" : scrims[champ] > 0 && played[champ] === 0 ? "Scrims" : "Comfort"] : [];
   if (fits) {
     const said = speak(f, m, r, champ, list, 0.05, 1);
     why.push(...(said.length ? said : ["Fits"]));

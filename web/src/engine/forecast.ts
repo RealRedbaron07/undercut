@@ -58,6 +58,8 @@ export function softmax(u: Vec, mask: Mask): Vec {
 export interface Habit {
   /** 45-day share of this player's games per champion. */
   own: Vec;
+  /** Scrim games recorded for this player, not stage appearances. */
+  scrims: Vec;
   played: Vec;
   wins: Vec;
   recent: number;
@@ -179,11 +181,16 @@ export class Forecaster {
     const { n, book } = this;
     const none = new Float64Array(n);
     const own = book.own.get(pid) ?? none,
+      scrimKey = `${pid}/${r}`,
+      scrimOwn = book.scrimOwn.get(scrimKey),
+      personalOwn = scrimOwn ? own.map((v, c) => v + scrimOwn[c]) : own,
       slow = book.slow.get(pid) ?? none,
+      scrimSlow = book.scrimSlow.get(scrimKey),
+      personalSlow = scrimSlow ? slow.map((v, c) => v + scrimSlow[c]) : slow,
       [won, games] = book.lately.map((m) => m.get(pid) ?? none);
-    const recent = sum(own),
-      total = sum(slow) + 1;
-    const taste = slow.map((v) => v / total);
+    const recent = sum(personalOwn),
+      total = sum(personalSlow) + 1;
+    const taste = personalSlow.map((v) => v / total);
     const { users, norm } = this.similar[r];
     const alike = new Float64Array(n);
     for (const u of users) {
@@ -198,7 +205,8 @@ export class Forecaster {
       alike[c] = Math.max(0, alike[c] / norm[c] - (taste[c] * self) / (norm[c] * norm[c]));
     }
     const h: Habit = {
-      own: own.map((v) => v / (recent + 1)),
+      own: personalOwn.map((v) => v / (recent + 1)),
+      scrims: book.scrims.get(scrimKey) ?? none,
       played: book.played.get(pid) ?? none,
       wins: book.wins.get(pid) ?? none,
       recent,

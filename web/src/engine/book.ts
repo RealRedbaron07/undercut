@@ -6,6 +6,7 @@
  */
 import model from "../data/model.json";
 import { type Drafted, type Kind, type Log, ROLE_IDS, type Series } from "./log";
+import { SCRIM_WEIGHT, type ScrimPick } from "./scrims";
 
 const DAY = 86_400_000,
   START = Date.UTC(2025, 0, 1);
@@ -67,6 +68,9 @@ export class Book {
   // Players and teams, from the GRID data alone.
   readonly own = new Map<string, Float64Array>();
   readonly slow = new Map<string, Float64Array>();
+  readonly scrims = new Map<string, Float64Array>();
+  readonly scrimOwn = new Map<string, Float64Array>();
+  readonly scrimSlow = new Map<string, Float64Array>();
   readonly played = new Map<string, Float64Array>();
   readonly wins = new Map<string, Float64Array>();
   readonly lately: [Map<string, Float64Array>, Map<string, Float64Array>] = [new Map(), new Map()];
@@ -84,6 +88,7 @@ export class Book {
     readonly now: number,
     readonly leagueId: number,
     history: Series[],
+    scrims: ScrimPick[] = [],
   ) {
     const n = (this.n = log.champs.length);
     this.day = (now - START) / DAY;
@@ -103,6 +108,14 @@ export class Book {
     for (const g of log.elsewhere) {
       if (g.day >= this.day - model.spacing) break;
       this.learn(g);
+    }
+    for (const pick of scrims) {
+      if (pick.date > now) continue;
+      const day = (pick.date - START) / DAY;
+      const key = `${pick.pid}/${pick.role}`;
+      bucket(this.scrims, key, n)[pick.champ] += pick.games;
+      bucket(this.scrimOwn, key, n)[pick.champ] += SCRIM_WEIGHT * pick.games * this.fade(day, HL.own);
+      bucket(this.scrimSlow, key, n)[pick.champ] += SCRIM_WEIGHT * pick.games * this.fade(day, HL.slow);
     }
   }
 
