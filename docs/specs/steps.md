@@ -1,6 +1,6 @@
 # Scrim picks, in three steps
 
-For Junie. When you are handed this file, do the first step that does not say **Done**, all of it, and stop there. Read `AGENTS.md` and `docs/specs/scrim-picks.md` first. At the end, say in a few lines what you changed and what you are not sure about. Do not commit and do not mark a step as done: a person reads the changes first.
+For Junie. When you are handed this file, do the first step that does not say **Done**, all of it, and stop there. Read `AGENTS.md` and `docs/specs/scrim-picks.md` first. At the end, say in a few lines what you changed and what you are not sure about. Do not commit and do not mark a step as done: that comes after the review.
 
 In every step, leave these alone: the `pipeline` folder, the tests that already exist, and every data file.
 
@@ -15,6 +15,8 @@ In every step, leave these alone: the `pipeline` folder, the tests that already 
 No buttons or dialogs yet.
 
 ## Step 2: the interface
+
+**Done**, and reviewed.
 
 ### First, from the review of step 1
 
@@ -42,6 +44,23 @@ Match the look of the existing pages: colour tokens from `web/src/styles/base.cs
 
 ## Step 3: check your own work with the IDE
 
-1. Run PyCharm's inspections on every file you changed, and the run configuration "3 Run all tests".
+### First, from the review of step 2
+
+The review used it in a real browser. The feature is right: Cloud9's real last pick in that Game 3 was Vex, Loki had not shown her on stage before, and with `Loki, Vex, 4` she is on the cards. These things are not right yet. Where a test can catch it, write the test first.
+
+| Where | Now | Should be |
+| --- | --- | --- |
+| Selecting text in the box and letting the mouse go outside the dialog | It closes and the text is gone | Only Escape, Save and Clear close it |
+| The button | At 1600 px the filters no longer fit beside the title, and the whole page slides down | On the line "A picked champion is gone for both teams…", at the right end, as a `quiet` button. Nothing below it moves. In Game 1 that line holds only the button |
+| The dot | Easy to miss, and nobody says what it means | A little bigger, and explained once, next to the star's legend: a dot and "practised in scrims". Only when there is something to explain |
+| "1 line is dated after this match and do not count yet" | | "… and does not count yet". With more lines, "do" is right |
+| `,Loki,Vex` and `,Loki,Vex,2`, a sheet with an empty date cell | "columns" | No date, so yesterday. A line with nothing but commas is an empty line |
+| Quoting the word that was wrong | The dialog cuts the line up a second time | `parseScrims` hands the word over in `Problem`, so the two can never disagree |
+| `pickList` in `advice.ts` | Looks at the 14 likeliest champions. With `Loki, Vex` once, Vex is the best pick for his role and still not on a card | A champion our player has practised, for a role that is still open, is always looked at. Without scrims nothing changes |
+| A screen reader | Hears a dialog without a name | The heading names it |
+
+### Then the IDE
+
+1. Run PyCharm's inspections on every file you changed in steps 1 to 3, and the run configuration "3 Run all tests".
 2. Fix what is really wrong.
 3. Write `docs/junie-notes.md`, at most 20 lines: what the inspections found, what you fixed, and what you left alone and why.
