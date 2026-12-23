@@ -1,6 +1,6 @@
 # Scrim picks, in three steps
 
-For Junie. Read `AGENTS.md` and `docs/specs/scrim-picks.md` first. Do one step, stop, and say in a few lines what you changed. Do not commit: a person reads the changes first.
+For Junie. When you are handed this file, do the first step that does not say **Done**, all of it, and stop there. Read `AGENTS.md` and `docs/specs/scrim-picks.md` first. At the end, say in a few lines what you changed and what you are not sure about. Do not commit and do not mark a step as done: a person reads the changes first.
 
 In every step, leave these alone: the `pipeline` folder, the tests that already exist, and every data file.
 
