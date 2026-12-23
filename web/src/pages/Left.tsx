@@ -40,7 +40,6 @@ export function Left() {
   const game = ahead.some((a) => a.game === state.now.no + look) ? state.now.no + look : state.now.no;
   const table = useTable();
   const best = useMemo(() => bestPerRole(table), [table]);
-  const practiced = world.scrims.some((pick) => pick.date <= world.now);
   const scrimChampions = new Set(world.scrims.filter((pick) => pick.date <= world.now).map((pick) => pick.champ)).size;
   const burned = [...state.past, state.now].reduce(
     (n, g) => n + picksOf(g, "us").length + picksOf(g, "them").length,
@@ -52,18 +51,9 @@ export function Left() {
         <h1>
           What's left <span>{burned ? `${burned} champions gone` : "nothing burned yet"}</span>
         </h1>
-        {((best.length > 0 && game === state.now.no) || practiced) && (
+        {best.length > 0 && game === state.now.no && (
           <p className="starred">
-            {best.length > 0 && game === state.now.no && (
-              <span className="star-legend">
-                <Star /> our best pick per role
-              </span>
-            )}
-            {practiced && (
-              <span className="scrim-legend">
-                <span className="scrim-legend-dot" aria-hidden="true" /> practised in scrims
-              </span>
-            )}
+            <Star /> our best pick per role
           </p>
         )}
         <div className="tools">
@@ -96,14 +86,15 @@ export function Left() {
           </div>
         </div>
       </div>
-      <p className="rule scrim-rule">
+      <div className="rule">
         {burned > 0 && <span>A picked champion is gone for both teams until the series ends.</span>}
-        <button type="button" className="quiet" onClick={() => setScrimsOpen(true)}>
+        <button type="button" onClick={() => setScrimsOpen(true)}>
+          {scrimChampions > 0 && <i className="scrim-dot" aria-hidden="true" />}
           {scrimText
             ? `Scrim picks · ${scrimChampions} ${scrimChampions === 1 ? "champion" : "champions"}`
             : "Add scrim picks"}
         </button>
-      </p>
+      </div>
       <div className="duel">
         <div className="duel-head">
           <span data-who="us">{short(state.us)} only</span>

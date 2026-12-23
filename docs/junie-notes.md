@@ -11,3 +11,5 @@
 - The IDE configuration `3 Run all tests` failed to start; `npm run check` and `npm test` both passed with 75 tests.
 - Unsure why the IDE runner could not start; direct TypeScript and Vitest checks succeeded.
 - Browser-level backdrop and Escape interaction was not manually exercised; the dialog now has no backdrop-close handler.
+
+*From the review:* `3 Run all tests` did start. Its output goes to PyCharm's terminal, where Junie cannot see it: 9 files, 75 tests, all passed. The review moved the dot's explanation onto the button, because the longer legend pushed the filters into a second row.

@@ -16,6 +16,7 @@ Undercut helps a League of Legends coach see which champions are left for each p
 - `web/src/engine/`: the model, the series, advice and scouting. No React in here.
 - `web/src/pages/`: What's left, Scout, Draft, Stage sheet, Drill, and the accuracy page
 - `web/src/styles/`: one file per page; colours are tokens in `base.css`
+- Paths start at the root of the repository, also when your shell stands in `web`. There is no `web/web`
 
 ## Commands
 

@@ -44,6 +44,8 @@ Match the look of the existing pages: colour tokens from `web/src/styles/base.cs
 
 ## Step 3: check your own work with the IDE
 
+**Done**, and reviewed.
+
 ### First, from the review of step 2
 
 The review used it in a real browser. The feature is right: Cloud9's real last pick in that Game 3 was Vex, Loki had not shown her on stage before, and with `Loki, Vex, 4` she is on the cards. These things are not right yet. Where a test can catch it, write the test first.
