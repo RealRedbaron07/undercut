@@ -151,8 +151,8 @@ The tested model is Python; the one people use is TypeScript. `golden.py` writes
 
 ## 10. Limits
 
-- Scrims and solo queue are invisible to it.
-- New signings start with little history. With fewer than 15 stage games for a player, the app says how many it has seen instead of counting what he has left. A suggested pick he has never played on stage says so on the card.
+- Solo queue is invisible to it, and so are scrims, unless the coach pastes them in. A scrim game then counts as half a stage game and fades like one. Half is our judgement: there is no public scrim data to test it on. It reaches that player's habits and nothing else, so without scrims every number here stays as it is.
+- New signings start with little history. With fewer than 15 stage games for a player, the app says how many it has seen instead of counting what he has left. A suggested pick he has never played on stage says so on the card, or says "Scrims" if the coach added it.
 - Damage types come from 2025. A champion that has since been built differently, or was hardly played that year, leans on Riot's damage type for it.
 - A draft moves win odds by a few points. Players do the rest.
 - The model says what teams usually do. The best coaches are the ones who do something else.

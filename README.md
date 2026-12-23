@@ -15,8 +15,11 @@ Built for [Sky's The Limit 2026](https://cloud9.devpost.com/), category 2: Macro
 - **What's left.** Both teams' champion pools face to face, with the champions both want in the middle. Move ahead to Game 4 or Game 5 and the ones that will probably be gone fade out. One tap shows only the champions that have been winning.
 - **Scout.** Where their jungler and support spend the first 14 minutes, on the map. The few habits that still stand out after ruling out luck. What they ban first, and what they ban last. And both line-ups head to head, ranked against the league.
 - **Draft.** A champ-select board that says what they are looking at, what they take if you leave it open and why, and your best picks with up to three stars: he plays it, it fits, it has been winning. A flex pick? Tap the name under it to say who really plays it, and the advice follows. Replay a real draft, or run a mock draft against a bot that picks like that opponent.
+- **Scrim picks.** No feed knows what players practise. The coach does, so he can paste it in: `Loki, Vex, 4`. It counts for that player alone and never leaves the browser. In the real game Cloud9's last pick was Vex, whom Loki had never played in the data. With four practice games she is the second card.
 - **Stage sheet.** One printed page with portraits, redone after every game: the ban order with reasons, their likely picks by role, and what you answer with. A camera-safe version shows codes instead of champions.
 - **Drill.** A real draft with 20 or more champions gone, 30 seconds on the clock, you against the model.
+
+![Cloud9's last pick in the real Game 3, with four practice games of Vex pasted in: Vex is the second card, two stars, tagged Scrims and Winning](docs/images/scrims.jpg)
 
 | Draft: your best picks, and why | Stage sheet: one page for the coach |
 | --- | --- |
@@ -70,7 +73,7 @@ raw feeds ─ pipeline/ (Python) ─ small files ─ web/src/engine/ (TypeScript
 
 - `pipeline/forecast.py` holds the model; `backtest.py` tests it; `reasons.py` shows what it leans on; `beliefs.py` tests things people say about drafting; `tried.py` tests ideas that sounded right.
 - `web/src/engine/` is the same model in the browser, plus the series look-ahead, pick advice and scouting. `tests/parity.test.ts` fails if the two ever disagree.
-- `AGENTS.md` has the rules for coding agents working here.
+- `AGENTS.md` has the rules for coding agents working here, `docs/specs/` the orders for the feature Junie built in PyCharm, and [AI_SHOWCASE.md](AI_SHOWCASE.md) how it all went.
 
 ## Credits and disclosures
 

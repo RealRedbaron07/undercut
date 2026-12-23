@@ -7,8 +7,8 @@ Undercut was built by one person who plays League, directing AI agents. This pag
 | | |
 | --- | --- |
 | **Alp** | Chose the problem and the idea, supplied League knowledge and hypotheses, judged every version, and turned things down |
-| **Claude** (chat, with a Linux workspace) | Read the data, built and tested the model, wrote the code outside the JetBrains part, checked results against outside sources |
-| **PyCharm with JetBrains Air and Junie** | _To be written after the work is done. See the checklist at the end._ |
+| **Claude** (chat, with a Linux workspace) | Read the data, built and tested the model, wrote the code outside the JetBrains part, checked results against outside sources, wrote Junie's orders and reviewed its work |
+| **Junie** (JetBrains Air in PyCharm 2026.3.2) | Built Scrim picks, engine and interface, from a failing test, and checked itself with the IDE's inspections |
 
 ## The loop that worked: argue, measure, change the product
 
@@ -50,12 +50,37 @@ The biggest jump came out of the third row. Before it, Undercut named the exact 
 - A commit guard blocks licensed data from ever reaching Git (`scripts/guard.py`).
 - `AGENTS.md` carries these rules, so every agent that opens the project starts with them.
 
-## JetBrains tools
+## JetBrains tools: one agent gives the orders, another builds
 
-_Alp: replace this section with what you really did. Keep it specific, with a screenshot or two._
+Everything above was built without an IDE. One feature was kept back for PyCharm, a whole one with engine, interface, storage and tests: **Scrim picks**.
 
-- [x] The project opens in PyCharm with four shared run configurations: set up, open the app, run all tests, build the site
-- [ ] Which version, and how Air and Junie were set up
-- [ ] The feature built there: `docs/specs/scrim-picks.md`, from failing tests to merged
-- [ ] What the agent got wrong and how you caught it (tests, inspections, debugger)
-- [ ] Anything the IDE found that nobody had seen
+**Why that one.** In the real Game 3 of Cloud9 v LYON, Cloud9's last pick was Vex. Undercut's own replay says "Didn't see it coming", and it could not have: in the match data, Loki had never played her. No feed knows what players practise. Their coach does. Now he can paste it in. It counts for that player alone, and it never leaves the browser. Without it, Vex is the 35th likeliest pick at that moment. With four practice games she is the second card of five.
+
+**The set-up.** PyCharm 2026.3.2 with JetBrains Air, which comes with it, and Junie as the agent. The repository was ready for both: four shared run configurations, the rules in `AGENTS.md`, a [spec](docs/specs/scrim-picks.md), an [acceptance test](docs/specs/scrim-picks.test.ts) that failed, and the work cut into [three steps](docs/specs/steps.md). Alp set up PyCharm and sent the first order himself: *Do step 1 in docs/specs/steps.md*. After that, the order was the file. It says which step is next, and a small project skill (`.agents/skills/next-step`) says how to do one. Claude handed it over by clicking through PyCharm, with Alp's go-ahead.
+
+![PyCharm: Junie reports that its new files are clean under the IDE's inspections, and below it the run configuration "3 Run all tests" shows 75 tests passed](docs/images/junie.jpg)
+
+**How it went**
+
+| Step | What Junie did | What the review found |
+| --- | --- | --- |
+| **1. Engine**, 5 minutes | Copied the test, watched it fail, and worked until 65 tests were green, the parity test with Python among them. Added on its own that practice in one role does not count in another | The maths was right at the first go. The reader was not ready for people: `01.10.2026` got the wrong message, one comma too many broke a line, "yi" was answered with "Vi?", and a year in the last column meant 2,026 games |
+| **2. Interface**, 6 minutes | Turned each finding into a failing test, fixed it, then built the button, the dialog, saving, the dot and the tag. Reading its orders again, it caught a mistake of its own: the starred pick pushed the likeliest champion off the page. Said openly that it had not opened a browser | In a browser: select some text, let go of the mouse outside the dialog, and everything you pasted is gone. The button pushed the page down. Nobody could know what the dot meant. A champion practised once was the best pick for the role and still not on a card |
+| **3. Fixes and the IDE**, 10 minutes | Five more tests first, then the fixes. After that PyCharm's inspections on 16 files, through the IDE's own tools, and [notes](docs/junie-notes.md) on what they said | Two touches on the layout |
+
+**What PyCharm added.** The inspections found nothing wrong in the new files. What they did flag elsewhere were false alarms, and Junie explained each one instead of "fixing" it: a link that is really a page switch, CSS variables that are set in the code, a test copied on purpose.
+
+**What went wrong**
+
+- Both AI licences that came with the hackathon were refused that evening: "Your license has been blocked". Junie Lite, the free one, worked at the first try and did all of this.
+- Three times Junie created files under `web/web/`, because its shell already stood in `web`. It noticed and moved them, once only because the type checker complained. `AGENTS.md` now says where paths start.
+- Junie reported that the run configuration *3 Run all tests* "failed to start". It had run, with 75 tests passed, in a terminal tab Junie cannot see. What an agent reports is a claim. Somebody has to look.
+
+**What we would do again**
+
+- Give the agent a test that fails, not a description of what we want.
+- One step, one chat, and nobody commits before the review.
+- Write findings as a table: what was typed, what happened, what should happen. Ten of the thirteen rows became a failing test before anybody touched the code.
+- Let one agent build and another one try to break it. The builder's tests were green each time, and each time there was something to find.
+
+Junie's three commits say `Code-By: Junie Lite`.
